@@ -1,0 +1,1641 @@
+
+"use client";
+
+import { useState } from "react";
+
+import DashboardHeader from "@/components/dashboard/DashboardHeader";
+import StatsCards from "@/components/dashboard/StatsCards";
+import RecentProjects from "@/components/dashboard/RecentProjects";
+import AnalyticsDashboard from "@/components/analytics/AnalyticsDashboard";
+
+import TaskManager, {
+  type Task,
+} from "@/components/tasks/TaskManager";
+
+import TeamManager, {
+  type TeamMember,
+} from "@/components/team/TeamManager";
+
+import TaskCollaboration, {
+  type TaskComment,
+  type TaskActivity,
+} from "@/components/tasks/TaskCollaboration";
+
+import ActivityTimeline from "@/components/activity/ActivityTimeline";
+
+import NotificationsPanel, {
+  type Notification,
+} from "@/components/notifications/NotificationsPanel";
+
+import MilestoneManager, {
+  type Milestone,
+} from "@/components/milestones/MilestoneManager";
+
+import SubtaskManager, {
+  type Subtask,
+} from "@/components/subtasks/SubtaskManager";
+
+import WorkflowManager, {
+  type WorkflowRule,
+} from "@/components/workflows/WorkflowManager";
+
+import AuditLog, {
+  type AuditLogEntry,
+} from "@/components/audit/AuditLog";
+
+type Project = {
+  id: number;
+  name: string;
+  description: string;
+  progress: number;
+  status: string;
+  dueDate: string;
+  team: string;
+};
+
+const initialProjects: Project[] = [
+  {
+    id: 1,
+    name: "Website Redesign",
+    description: "Complete company website redesign",
+    progress: 65,
+    status: "In Progress",
+    dueDate: "2026-12-15",
+    team: "Design Team",
+  },
+  {
+    id: 2,
+    name: "Mobile Application",
+    description: "Build the new mobile application",
+    progress: 40,
+    status: "In Progress",
+    dueDate: "2026-12-20",
+    team: "Development",
+  },
+  {
+    id: 3,
+    name: "Marketing Campaign",
+    description: "Q4 marketing campaign launch",
+    progress: 85,
+    status: "In Progress",
+    dueDate: "2026-12-05",
+    team: "Marketing",
+  },
+  {
+    id: 4,
+    name: "CRM Integration",
+    description: "Integrate the CRM platform",
+    progress: 20,
+    status: "Planning",
+    dueDate: "2027-01-10",
+    team: "Engineering",
+  },
+];
+
+const initialMembers: TeamMember[] = [
+  {
+    id: 1,
+    name: "Alex Morgan",
+    email: "alex@example.com",
+    role: "Manager",
+  },
+  {
+    id: 2,
+    name: "Jamie Lee",
+    email: "jamie@example.com",
+    role: "Developer",
+  },
+  {
+    id: 3,
+    name: "Taylor Smith",
+    email: "taylor@example.com",
+    role: "Designer",
+  },
+];
+
+const initialTasks: Task[] = [
+  {
+    id: 1,
+    projectId: 1,
+    title: "Design Homepage",
+    description: "Create homepage UI",
+    priority: "High",
+    status: "In Progress",
+    dueDate: "2026-12-10",
+    assigneeId: 3,
+  },
+  {
+    id: 2,
+    projectId: 1,
+    title: "Develop Login Page",
+    description: "Implement login functionality",
+    priority: "Medium",
+    status: "To Do",
+    dueDate: "2026-12-15",
+    assigneeId: 2,
+  },
+  {
+    id: 3,
+    projectId: 2,
+    title: "Build App Navigation",
+    description: "Create mobile navigation",
+    priority: "High",
+    status: "Completed",
+    dueDate: "2026-12-12",
+    assigneeId: 1,
+  },
+];
+
+const initialComments: TaskComment[] = [
+  {
+    id: 1,
+    taskId: 1,
+    memberId: 3,
+    message: "I have started working on the homepage design.",
+    createdAt: "2026-11-24T09:30:00",
+  },
+  {
+    id: 2,
+    taskId: 1,
+    memberId: 1,
+    message: "Please make sure the design is mobile responsive.",
+    createdAt: "2026-11-24T11:00:00",
+  },
+  {
+    id: 3,
+    taskId: 2,
+    memberId: 2,
+    message: "Login page development is ready to begin.",
+    createdAt: "2026-11-25T10:00:00",
+  },
+];
+
+const initialActivities: TaskActivity[] = [
+  {
+    id: 1,
+    taskId: 1,
+    memberId: 3,
+    action: "Task created",
+    details: "Design Homepage was created",
+    createdAt: "2026-11-23T09:00:00",
+  },
+  {
+    id: 2,
+    taskId: 1,
+    memberId: 1,
+    action: "Task assigned",
+    details: "Task assigned to Taylor Smith",
+    createdAt: "2026-11-23T09:15:00",
+  },
+  {
+    id: 3,
+    taskId: 1,
+    memberId: 3,
+    action: "Status changed",
+    details: "Status changed to In Progress",
+    createdAt: "2026-11-24T08:30:00",
+  },
+  {
+    id: 4,
+    taskId: 2,
+    memberId: 2,
+    action: "Task created",
+    details: "Develop Login Page was created",
+    createdAt: "2026-11-24T10:00:00",
+  },
+];
+
+const initialNotifications: Notification[] = [
+  {
+    id: 1,
+    memberId: 3,
+    title: "New task assigned",
+    message: "You have been assigned to Design Homepage.",
+    type: "assignment",
+    createdAt: "2026-11-24T09:15:00",
+    read: false,
+  },
+  {
+    id: 2,
+    memberId: 2,
+    title: "Task update",
+    message: "Develop Login Page is ready to begin.",
+    type: "task",
+    createdAt: "2026-11-25T10:00:00",
+    read: false,
+  },
+];
+
+const initialMilestones: Milestone[] = [
+  {
+    id: 1,
+    projectId: 1,
+    title: "Complete UI Design",
+    description: "Finish homepage and website interface designs.",
+    dueDate: "2026-12-01",
+    status: "In Progress",
+  },
+  {
+    id: 2,
+    projectId: 1,
+    title: "Frontend Development",
+    description: "Complete the website frontend implementation.",
+    dueDate: "2026-12-10",
+    status: "Not Started",
+  },
+  {
+    id: 3,
+    projectId: 2,
+    title: "Application Prototype",
+    description: "Complete the first mobile application prototype.",
+    dueDate: "2026-12-12",
+    status: "Completed",
+  },
+];
+
+const initialSubtasks: Subtask[] = [
+  {
+    id: 1,
+    taskId: 1,
+    title: "Create homepage wireframes",
+    description: "Prepare the initial homepage layout.",
+    assigneeId: 3,
+    priority: "High",
+    status: "Completed",
+    dueDate: "2026-11-28",
+  },
+  {
+    id: 2,
+    taskId: 1,
+    title: "Design desktop layout",
+    description: "Create the desktop homepage design.",
+    assigneeId: 3,
+    priority: "High",
+    status: "In Progress",
+    dueDate: "2026-12-02",
+  },
+  {
+    id: 3,
+    taskId: 1,
+    title: "Design mobile layout",
+    description: "Prepare responsive mobile designs.",
+    assigneeId: 3,
+    priority: "Medium",
+    status: "To Do",
+    dueDate: "2026-12-05",
+  },
+  {
+    id: 4,
+    taskId: 2,
+    title: "Create login form",
+    description: "Build the login form interface.",
+    assigneeId: 2,
+    priority: "Medium",
+    status: "To Do",
+    dueDate: "2026-12-08",
+  },
+];
+
+const initialWorkflowRules: WorkflowRule[] = [
+  {
+    id: 1,
+    name: "Notify when a task is completed",
+    trigger: "Status Changed",
+    condition: "Completed",
+    action: "Create Notification",
+    actionValue: "A task has been completed successfully!",
+    enabled: true,
+  },
+  {
+    id: 2,
+    name: "Highlight high-priority tasks",
+    trigger: "Task Created",
+    condition: "High",
+    action: "Create Notification",
+    actionValue: "A new high-priority task needs attention.",
+    enabled: true,
+  },
+  {
+    id: 3,
+    name: "Assign new tasks to a team member",
+    trigger: "Task Created",
+    condition: "Any",
+    action: "Assign Member",
+    actionValue: "Jamie Lee",
+    enabled: false,
+  },
+];
+
+export default function Home() {
+  const [projects, setProjects] = useState<Project[]>(initialProjects);
+  const [members, setMembers] = useState<TeamMember[]>(initialMembers);
+  const [tasks, setTasks] = useState<Task[]>(initialTasks);
+  const [comments, setComments] = useState<TaskComment[]>(initialComments);
+  const [activities, setActivities] = useState<TaskActivity[]>(initialActivities);
+  const [notifications, setNotifications] = useState<Notification[]>(initialNotifications);
+  const [milestones, setMilestones] = useState<Milestone[]>(initialMilestones);
+  const [subtasks, setSubtasks] = useState<Subtask[]>(initialSubtasks);
+  const [workflowRules, setWorkflowRules] = useState<WorkflowRule[]>(initialWorkflowRules);
+
+  // AUDIT LOG STATE
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+
+  const [showProjectModal, setShowProjectModal] = useState(false);
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
+  const [viewingProject, setViewingProject] = useState<Project | null>(null);
+
+  const [projectForm, setProjectForm] = useState({
+    name: "",
+    description: "",
+    dueDate: "",
+    team: "",
+  });
+
+  // Demonstration actor: Alex Morgan.
+  // Replace with the authenticated user after login is implemented.
+  const currentMemberId = members[0]?.id ?? 0;
+
+  const getMemberName = (memberId: number) => {
+    return (
+      members.find((member) => member.id === memberId)?.name ??
+      "Former team member"
+    );
+  };
+
+  // AUDIT LOG HELPER
+
+  const addAuditLog = (
+    entityType: string,
+    entityId: number,
+    action: string,
+    description: string
+  ) => {
+    const newLog: AuditLogEntry = {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      actorId: currentMemberId,
+      entityType,
+      entityId,
+      action,
+      description,
+      createdAt: new Date().toISOString(),
+    };
+
+    setAuditLogs((previous) => [newLog, ...previous]);
+  };
+
+  const addActivity = (
+    taskId: number,
+    memberId: number,
+    action: string,
+    details: string
+  ) => {
+    const newActivity: TaskActivity = {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      taskId,
+      memberId,
+      action,
+      details,
+      createdAt: new Date().toISOString(),
+    };
+
+    setActivities((previous) => [newActivity, ...previous]);
+  };
+
+  const addNotification = (
+    memberId: number,
+    title: string,
+    message: string,
+    type: Notification["type"]
+  ) => {
+    if (!memberId) return;
+
+    const newNotification: Notification = {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      memberId,
+      title,
+      message,
+      type,
+      createdAt: new Date().toISOString(),
+      read: false,
+    };
+
+    setNotifications((previous) => [newNotification, ...previous]);
+  };
+
+  // WORKFLOW EXECUTION ENGINE
+
+  const conditionMatches = (
+    condition: string,
+    task: Task
+  ): boolean => {
+    if (condition === "Any") return true;
+
+    if (["To Do", "In Progress", "Completed"].includes(condition)) {
+      return task.status === condition;
+    }
+
+    if (["Low", "Medium", "High"].includes(condition)) {
+      return task.priority === condition;
+    }
+
+    return false;
+  };
+
+  const applyWorkflowRules = (
+    trigger: WorkflowRule["trigger"],
+    originalTask: Task
+  ): Task => {
+    let updatedTask = { ...originalTask };
+
+    const matchingRules = workflowRules.filter(
+      (rule) =>
+        rule.enabled &&
+        rule.trigger === trigger &&
+        conditionMatches(rule.condition, updatedTask)
+    );
+
+    matchingRules.forEach((rule) => {
+      if (rule.action === "Create Notification") {
+        const recipientId =
+          updatedTask.assigneeId ?? currentMemberId;
+
+        addNotification(
+          recipientId,
+          `Workflow: ${rule.name}`,
+          `${rule.actionValue} (${updatedTask.title})`,
+          "task"
+        );
+
+        addActivity(
+          updatedTask.id,
+          currentMemberId,
+          "Workflow executed",
+          `${rule.name}: notification created`
+        );
+      }
+
+      if (rule.action === "Change Priority") {
+        const newPriority = rule.actionValue;
+
+        if (
+          ["Low", "Medium", "High"].includes(newPriority) &&
+          updatedTask.priority !== newPriority
+        ) {
+          const oldPriority = updatedTask.priority;
+
+          updatedTask = {
+            ...updatedTask,
+            priority: newPriority,
+          };
+
+          addActivity(
+            updatedTask.id,
+            currentMemberId,
+            "Workflow executed",
+            `${rule.name}: priority changed from ${oldPriority} to ${newPriority}`
+          );
+
+          if (updatedTask.assigneeId) {
+            addNotification(
+              updatedTask.assigneeId,
+              "Workflow changed task priority",
+              `${updatedTask.title} priority changed to ${newPriority}.`,
+              "task"
+            );
+          }
+        }
+      }
+
+      if (rule.action === "Assign Member") {
+        const requestedMember = members.find(
+          (member) =>
+            member.name.toLowerCase() ===
+              rule.actionValue.trim().toLowerCase() ||
+            String(member.id) === rule.actionValue.trim()
+        );
+
+        if (
+          requestedMember &&
+          updatedTask.assigneeId !== requestedMember.id
+        ) {
+          updatedTask = {
+            ...updatedTask,
+            assigneeId: requestedMember.id,
+          };
+
+          addActivity(
+            updatedTask.id,
+            currentMemberId,
+            "Workflow executed",
+            `${rule.name}: assigned to ${requestedMember.name}`
+          );
+
+          addNotification(
+            requestedMember.id,
+            "Task assigned by workflow",
+            `${updatedTask.title} was automatically assigned to you.`,
+            "assignment"
+          );
+        }
+      }
+    });
+
+    return updatedTask;
+  };
+
+  // PROJECT FUNCTIONS
+
+  const openAddProject = () => {
+    setEditingProject(null);
+    setProjectForm({
+      name: "",
+      description: "",
+      dueDate: "",
+      team: "",
+    });
+    setShowProjectModal(true);
+  };
+
+  const openEditProject = (project: Project) => {
+    setEditingProject(project);
+    setProjectForm({
+      name: project.name,
+      description: project.description,
+      dueDate: project.dueDate,
+      team: project.team,
+    });
+    setShowProjectModal(true);
+  };
+
+  const handleSaveProject = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (!projectForm.name.trim()) return;
+
+    if (editingProject) {
+      setProjects((previous) =>
+        previous.map((project) =>
+          project.id === editingProject.id
+            ? { ...project, ...projectForm }
+            : project
+        )
+      );
+
+      addAuditLog(
+        "Project",
+        editingProject.id,
+        "Project Updated",
+        `Project "${projectForm.name}" was updated.`
+      );
+    } else {
+      const newProject: Project = {
+        id: Date.now(),
+        ...projectForm,
+        progress: 0,
+        status: "Planning",
+      };
+
+      setProjects((previous) => [...previous, newProject]);
+
+      addAuditLog(
+        "Project",
+        newProject.id,
+        "Project Created",
+        `Project "${newProject.name}" was created.`
+      );
+    }
+
+    setShowProjectModal(false);
+    setEditingProject(null);
+  };
+
+  const handleDeleteProject = (project: Project) => {
+    if (!window.confirm(`Are you sure you want to delete "${project.name}"?`)) {
+      return;
+    }
+
+    addAuditLog(
+      "Project",
+      project.id,
+      "Project Deleted",
+      `Project "${project.name}" and its related records were deleted.`
+    );
+
+    const projectTaskIds = tasks
+      .filter((task) => task.projectId === project.id)
+      .map((task) => task.id);
+
+    setProjects((previous) =>
+      previous.filter((item) => item.id !== project.id)
+    );
+
+    setTasks((previous) =>
+      previous.filter((task) => task.projectId !== project.id)
+    );
+
+    setComments((previous) =>
+      previous.filter((comment) => !projectTaskIds.includes(comment.taskId))
+    );
+
+    setActivities((previous) =>
+      previous.filter((activity) => !projectTaskIds.includes(activity.taskId))
+    );
+
+    setSubtasks((previous) =>
+      previous.filter((subtask) => !projectTaskIds.includes(subtask.taskId))
+    );
+
+    setMilestones((previous) =>
+      previous.filter((milestone) => milestone.projectId !== project.id)
+    );
+  };
+
+  // TASK FUNCTIONS
+
+  const handleAddTask = (taskData: Omit<Task, "id">) => {
+    const newTask: Task = {
+      ...taskData,
+      id: Date.now(),
+    };
+
+    const automatedTask = applyWorkflowRules(
+      "Task Created",
+      newTask
+    );
+
+    setTasks((previous) => [...previous, automatedTask]);
+
+    addAuditLog(
+      "Task",
+      automatedTask.id,
+      "Task Created",
+      `Task "${automatedTask.title}" was created.`
+    );
+
+    addActivity(
+      automatedTask.id,
+      currentMemberId,
+      "Task created",
+      `${automatedTask.title} was created`
+    );
+
+    if (automatedTask.assigneeId) {
+      addActivity(
+        automatedTask.id,
+        currentMemberId,
+        "Task assigned",
+        `Task assigned to ${getMemberName(automatedTask.assigneeId)}`
+      );
+
+      addNotification(
+        automatedTask.assigneeId,
+        "New task assigned",
+        `You have been assigned to ${automatedTask.title}.`,
+        "assignment"
+      );
+    }
+  };
+
+  const handleUpdateTask = (
+    id: number,
+    updatedTask: Omit<Task, "id">
+  ) => {
+    const oldTask = tasks.find((task) => task.id === id);
+
+    if (!oldTask) return;
+
+    let finalTask: Task = {
+      ...updatedTask,
+      id,
+    };
+
+    if (oldTask.status !== updatedTask.status) {
+      finalTask = applyWorkflowRules(
+        "Status Changed",
+        finalTask
+      );
+    }
+
+    setTasks((previous) =>
+      previous.map((task) =>
+        task.id === id ? finalTask : task
+      )
+    );
+
+    addAuditLog(
+      "Task",
+      id,
+      "Task Updated",
+      `Task "${finalTask.title}" was updated.`
+    );
+
+    if (oldTask.assigneeId !== finalTask.assigneeId) {
+      addActivity(
+        id,
+        currentMemberId,
+        "Task assigned",
+        `Task reassigned to ${
+          finalTask.assigneeId
+            ? getMemberName(finalTask.assigneeId)
+            : "No one"
+        }`
+      );
+
+      if (finalTask.assigneeId) {
+        addNotification(
+          finalTask.assigneeId,
+          "Task assigned to you",
+          `You have been assigned to ${finalTask.title}.`,
+          "assignment"
+        );
+      }
+    }
+
+    if (oldTask.priority !== finalTask.priority) {
+      addActivity(
+        id,
+        currentMemberId,
+        "Priority changed",
+        `Priority changed from ${oldTask.priority} to ${finalTask.priority}`
+      );
+
+      if (finalTask.assigneeId) {
+        addNotification(
+          finalTask.assigneeId,
+          "Task priority updated",
+          `${finalTask.title} priority changed to ${finalTask.priority}.`,
+          "task"
+        );
+      }
+    }
+
+    if (oldTask.title !== finalTask.title) {
+      addActivity(
+        id,
+        currentMemberId,
+        "Task updated",
+        `Task title changed to ${finalTask.title}`
+      );
+    }
+  };
+
+  const handleUpdateTaskStatus = (id: number, status: string) => {
+    const task = tasks.find((item) => item.id === id);
+
+    if (!task || task.status === status) return;
+
+    let updatedTask: Task = {
+      ...task,
+      status,
+    };
+
+    updatedTask = applyWorkflowRules(
+      "Status Changed",
+      updatedTask
+    );
+
+    setTasks((previous) =>
+      previous.map((item) =>
+        item.id === id ? updatedTask : item
+      )
+    );
+
+    addAuditLog(
+      "Task",
+      id,
+      "Task Status Changed",
+      `"${task.title}" status changed from ${task.status} to ${status}.`
+    );
+
+    addActivity(
+      id,
+      currentMemberId,
+      "Status changed",
+      `Status changed from ${task.status} to ${status}`
+    );
+
+    if (updatedTask.assigneeId) {
+      addNotification(
+        updatedTask.assigneeId,
+        "Task status updated",
+        `${updatedTask.title} status changed to ${status}.`,
+        "status"
+      );
+    }
+  };
+
+  const handleDeleteTask = (id: number) => {
+    const task = tasks.find((item) => item.id === id);
+
+    if (
+      !task ||
+      !window.confirm(`Are you sure you want to delete "${task.title}"?`)
+    ) {
+      return;
+    }
+
+    addAuditLog(
+      "Task",
+      id,
+      "Task Deleted",
+      `Task "${task.title}" and its related records were deleted.`
+    );
+
+    setTasks((previous) =>
+      previous.filter((item) => item.id !== id)
+    );
+
+    setComments((previous) =>
+      previous.filter((comment) => comment.taskId !== id)
+    );
+
+    setActivities((previous) =>
+      previous.filter((activity) => activity.taskId !== id)
+    );
+
+    setSubtasks((previous) =>
+      previous.filter((subtask) => subtask.taskId !== id)
+    );
+  };
+
+  // TEAM MEMBER FUNCTIONS
+
+  const handleAddMember = (memberData: Omit<TeamMember, "id">) => {
+    const newMember: TeamMember = {
+      ...memberData,
+      id: Date.now(),
+    };
+
+    setMembers((previous) => [...previous, newMember]);
+
+    addAuditLog(
+      "Team Member",
+      newMember.id,
+      "Team Member Added",
+      `${newMember.name} was added to the team.`
+    );
+  };
+
+  const handleUpdateMember = (
+    id: number,
+    memberData: Omit<TeamMember, "id">
+  ) => {
+    setMembers((previous) =>
+      previous.map((member) =>
+        member.id === id ? { ...memberData, id } : member
+      )
+    );
+
+    addAuditLog(
+      "Team Member",
+      id,
+      "Team Member Updated",
+      `${memberData.name}'s team profile was updated.`
+    );
+  };
+
+  const handleDeleteMember = (id: number) => {
+    const member = members.find((item) => item.id === id);
+
+    if (
+      !member ||
+      !window.confirm(`Are you sure you want to remove ${member.name}?`)
+    ) {
+      return;
+    }
+
+    addAuditLog(
+      "Team Member",
+      id,
+      "Team Member Removed",
+      `${member.name} was removed from the team.`
+    );
+
+    setMembers((previous) =>
+      previous.filter((item) => item.id !== id)
+    );
+
+    setTasks((previous) =>
+      previous.map((task) =>
+        task.assigneeId === id
+          ? { ...task, assigneeId: null }
+          : task
+      )
+    );
+
+    setSubtasks((previous) =>
+      previous.map((subtask) =>
+        subtask.assigneeId === id
+          ? { ...subtask, assigneeId: null }
+          : subtask
+      )
+    );
+  };
+
+  // COMMENT FUNCTIONS
+
+  const handleAddComment = (
+    commentData: Omit<TaskComment, "id" | "createdAt">
+  ) => {
+    const newComment: TaskComment = {
+      ...commentData,
+      id: Date.now(),
+      createdAt: new Date().toISOString(),
+    };
+
+    setComments((previous) => [...previous, newComment]);
+
+    const task = tasks.find(
+      (item) => item.id === commentData.taskId
+    );
+
+    const commenterName = getMemberName(commentData.memberId);
+
+    addActivity(
+      commentData.taskId,
+      commentData.memberId,
+      "Comment added",
+      `${commenterName}: ${commentData.message.slice(0, 100)}`
+    );
+
+    addAuditLog(
+      "Task",
+      commentData.taskId,
+      "Comment Added",
+      `${commenterName} commented on "${task?.title ?? "a task"}".`
+    );
+
+    if (
+      task?.assigneeId &&
+      task.assigneeId !== commentData.memberId
+    ) {
+      addNotification(
+        task.assigneeId,
+        "New task comment",
+        `${commenterName} commented on ${task.title}.`,
+        "comment"
+      );
+    }
+  };
+
+  // NOTIFICATION FUNCTIONS
+
+  const handleMarkAsRead = (id: number) => {
+    setNotifications((previous) =>
+      previous.map((notification) =>
+        notification.id === id
+          ? { ...notification, read: true }
+          : notification
+      )
+    );
+  };
+
+  const handleMarkAllAsRead = () => {
+    setNotifications((previous) =>
+      previous.map((notification) => ({
+        ...notification,
+        read: true,
+      }))
+    );
+  };
+
+  const handleDeleteNotification = (id: number) => {
+    setNotifications((previous) =>
+      previous.filter((notification) => notification.id !== id)
+    );
+  };
+
+  const handleClearAllNotifications = () => {
+    setNotifications([]);
+  };
+
+  // MILESTONE FUNCTIONS
+
+  const handleAddMilestone = (milestoneData: Omit<Milestone, "id">) => {
+    const newMilestone: Milestone = {
+      ...milestoneData,
+      id: Date.now(),
+    };
+
+    setMilestones((previous) => [...previous, newMilestone]);
+
+    addAuditLog(
+      "Milestone",
+      newMilestone.id,
+      "Milestone Created",
+      `Milestone "${newMilestone.title}" was created.`
+    );
+  };
+
+  const handleUpdateMilestone = (
+    id: number,
+    milestoneData: Omit<Milestone, "id">
+  ) => {
+    setMilestones((previous) =>
+      previous.map((milestone) =>
+        milestone.id === id
+          ? { ...milestoneData, id }
+          : milestone
+      )
+    );
+
+    addAuditLog(
+      "Milestone",
+      id,
+      "Milestone Updated",
+      `Milestone "${milestoneData.title}" was updated.`
+    );
+  };
+
+  const handleDeleteMilestone = (id: number) => {
+    const milestone = milestones.find((item) => item.id === id);
+
+    if (
+      !milestone ||
+      !window.confirm(
+        `Are you sure you want to delete "${milestone.title}"?`
+      )
+    ) {
+      return;
+    }
+
+    addAuditLog(
+      "Milestone",
+      id,
+      "Milestone Deleted",
+      `Milestone "${milestone.title}" was deleted.`
+    );
+
+    setMilestones((previous) =>
+      previous.filter((item) => item.id !== id)
+    );
+  };
+
+  // SUBTASK FUNCTIONS
+
+  const handleAddSubtask = (subtaskData: Omit<Subtask, "id">) => {
+    const newSubtask: Subtask = {
+      ...subtaskData,
+      id: Date.now(),
+    };
+
+    setSubtasks((previous) => [...previous, newSubtask]);
+
+    const parentTask = tasks.find(
+      (task) => task.id === newSubtask.taskId
+    );
+
+    addAuditLog(
+      "Subtask",
+      newSubtask.id,
+      "Subtask Created",
+      `Subtask "${newSubtask.title}" was created.`
+    );
+
+    addActivity(
+      newSubtask.taskId,
+      currentMemberId,
+      "Subtask created",
+      `${newSubtask.title} was added to ${parentTask?.title ?? "a task"}`
+    );
+
+    if (newSubtask.assigneeId) {
+      addNotification(
+        newSubtask.assigneeId,
+        "New subtask assigned",
+        `You have been assigned to ${newSubtask.title}.`,
+        "assignment"
+      );
+    }
+  };
+
+  const handleUpdateSubtask = (
+    id: number,
+    subtaskData: Omit<Subtask, "id">
+  ) => {
+    const oldSubtask = subtasks.find(
+      (subtask) => subtask.id === id
+    );
+
+    if (!oldSubtask) return;
+
+    setSubtasks((previous) =>
+      previous.map((subtask) =>
+        subtask.id === id ? { ...subtaskData, id } : subtask
+      )
+    );
+
+    addAuditLog(
+      "Subtask",
+      id,
+      "Subtask Updated",
+      `Subtask "${subtaskData.title}" was updated.`
+    );
+
+    if (oldSubtask.status !== subtaskData.status) {
+      addActivity(
+        subtaskData.taskId,
+        currentMemberId,
+        "Subtask status changed",
+        `${subtaskData.title} changed from ${oldSubtask.status} to ${subtaskData.status}`
+      );
+
+      if (subtaskData.assigneeId) {
+        addNotification(
+          subtaskData.assigneeId,
+          "Subtask status updated",
+          `${subtaskData.title} status changed to ${subtaskData.status}.`,
+          "status"
+        );
+      }
+    }
+
+    if (oldSubtask.assigneeId !== subtaskData.assigneeId) {
+      if (subtaskData.assigneeId) {
+        addNotification(
+          subtaskData.assigneeId,
+          "Subtask assigned to you",
+          `You have been assigned to ${subtaskData.title}.`,
+          "assignment"
+        );
+      }
+
+      addActivity(
+        subtaskData.taskId,
+        currentMemberId,
+        "Subtask reassigned",
+        `${subtaskData.title} assignment was updated`
+      );
+    }
+  };
+
+  const handleDeleteSubtask = (id: number) => {
+    const subtask = subtasks.find(
+      (item) => item.id === id
+    );
+
+    if (!subtask) return;
+
+    addAuditLog(
+      "Subtask",
+      id,
+      "Subtask Deleted",
+      `Subtask "${subtask.title}" was deleted.`
+    );
+
+    setSubtasks((previous) =>
+      previous.filter((item) => item.id !== id)
+    );
+
+    addActivity(
+      subtask.taskId,
+      currentMemberId,
+      "Subtask deleted",
+      `${subtask.title} was deleted`
+    );
+  };
+
+  // WORKFLOW MANAGEMENT FUNCTIONS
+
+  const handleAddWorkflow = (
+    ruleData: Omit<WorkflowRule, "id">
+  ) => {
+    const newRule: WorkflowRule = {
+      ...ruleData,
+      id: Date.now(),
+    };
+
+    setWorkflowRules((previous) => [...previous, newRule]);
+
+    addAuditLog(
+      "Workflow",
+      newRule.id,
+      "Workflow Created",
+      `Workflow rule "${newRule.name}" was created.`
+    );
+  };
+
+  const handleUpdateWorkflow = (
+    id: number,
+    ruleData: Omit<WorkflowRule, "id">
+  ) => {
+    setWorkflowRules((previous) =>
+      previous.map((rule) =>
+        rule.id === id ? { ...ruleData, id } : rule
+      )
+    );
+
+    addAuditLog(
+      "Workflow",
+      id,
+      "Workflow Updated",
+      `Workflow rule "${ruleData.name}" was updated.`
+    );
+  };
+
+  const handleDeleteWorkflow = (id: number) => {
+    const rule = workflowRules.find((item) => item.id === id);
+
+    if (!rule) return;
+
+    addAuditLog(
+      "Workflow",
+      id,
+      "Workflow Deleted",
+      `Workflow rule "${rule.name}" was deleted.`
+    );
+
+    setWorkflowRules((previous) =>
+      previous.filter((item) => item.id !== id)
+    );
+  };
+
+  const handleToggleWorkflow = (id: number) => {
+    const rule = workflowRules.find((item) => item.id === id);
+
+    if (!rule) return;
+
+    const newEnabledState = !rule.enabled;
+
+    setWorkflowRules((previous) =>
+      previous.map((item) =>
+        item.id === id
+          ? { ...item, enabled: newEnabledState }
+          : item
+      )
+    );
+
+    addAuditLog(
+      "Workflow",
+      id,
+      newEnabledState ? "Workflow Enabled" : "Workflow Disabled",
+      `Workflow rule "${rule.name}" was ${
+        newEnabledState ? "enabled" : "disabled"
+      }.`
+    );
+  };
+
+  // DASHBOARD STATISTICS
+
+  const completedTasks = tasks.filter(
+    (task) => task.status === "Completed"
+  ).length;
+
+  const activeTasks = tasks.filter(
+    (task) => task.status !== "Completed"
+  ).length;
+
+  const unreadNotifications = notifications.filter(
+    (notification) => !notification.read
+  ).length;
+
+  const completedMilestones = milestones.filter(
+    (milestone) => milestone.status === "Completed"
+  ).length;
+
+  const stats = [
+    {
+      title: "Total Projects",
+      value: String(projects.length),
+      change: "+",
+      description: "Projects in your workspace",
+      icon: "📁",
+    },
+    {
+      title: "Active Tasks",
+      value: String(activeTasks),
+      change: "+",
+      description: "Tasks still in progress",
+      icon: "📋",
+    },
+    {
+      title: "Completed Tasks",
+      value: String(completedTasks),
+      change: "+",
+      description: "Tasks successfully completed",
+      icon: "✅",
+    },
+    {
+      title: "Team Members",
+      value: String(members.length),
+      change: "+",
+      description: "Members in your team",
+      icon: "👥",
+    },
+  ];
+
+  return (
+    <main className="min-h-screen bg-gray-50">
+      <DashboardHeader onNewProject={openAddProject} />
+
+      <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">
+              Dashboard
+            </h1>
+            <p className="mt-1 text-sm text-gray-500">
+              Welcome to your WorkSphere workspace.
+            </p>
+          </div>
+
+          <button
+            onClick={openAddProject}
+            className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+          >
+            + Create Project
+          </button>
+        </div>
+
+        <StatsCards stats={stats} />
+
+        {/* ANALYTICS DASHBOARD */}
+
+        <AnalyticsDashboard
+          projects={projects}
+          tasks={tasks}
+          members={members}
+        />
+
+        <RecentProjects
+          projects={projects}
+          onView={setViewingProject}
+          onEdit={openEditProject}
+          onDelete={handleDeleteProject}
+        />
+
+        <MilestoneManager
+          projects={projects.map((project) => ({
+            id: project.id,
+            name: project.name,
+          }))}
+          milestones={milestones}
+          onAddMilestone={handleAddMilestone}
+          onUpdateMilestone={handleUpdateMilestone}
+          onDeleteMilestone={handleDeleteMilestone}
+        />
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5">
+          <h2 className="text-lg font-bold text-gray-800">
+            Milestone Overview
+          </h2>
+
+          <p className="mt-2 text-sm text-gray-500">
+            {completedMilestones} of {milestones.length} milestones completed.
+          </p>
+
+          <div className="mt-3 h-3 overflow-hidden rounded-full bg-gray-200">
+            <div
+              className="h-full rounded-full bg-green-500 transition-all"
+              style={{
+                width: `${
+                  milestones.length
+                    ? (completedMilestones / milestones.length) * 100
+                    : 0
+                }%`,
+              }}
+            />
+          </div>
+        </div>
+
+        <TaskManager
+          projects={projects.map((project) => ({
+            id: project.id,
+            name: project.name,
+          }))}
+          members={members}
+          tasks={tasks}
+          onAddTask={handleAddTask}
+          onUpdateTask={handleUpdateTask}
+          onUpdateStatus={handleUpdateTaskStatus}
+          onDeleteTask={handleDeleteTask}
+        />
+
+        <SubtaskManager
+          tasks={tasks.map((task) => ({
+            id: task.id,
+            title: task.title,
+          }))}
+          members={members.map((member) => ({
+            id: member.id,
+            name: member.name,
+          }))}
+          subtasks={subtasks}
+          onAddSubtask={handleAddSubtask}
+          onUpdateSubtask={handleUpdateSubtask}
+          onDeleteSubtask={handleDeleteSubtask}
+        />
+
+        <WorkflowManager
+          rules={workflowRules}
+          onAddRule={handleAddWorkflow}
+          onUpdateRule={handleUpdateWorkflow}
+          onDeleteRule={handleDeleteWorkflow}
+          onToggleRule={handleToggleWorkflow}
+        />
+
+        <TeamManager
+          members={members}
+          onAddMember={handleAddMember}
+          onUpdateMember={handleUpdateMember}
+          onDeleteMember={handleDeleteMember}
+        />
+
+        <TaskCollaboration
+          tasks={tasks}
+          members={members}
+          comments={comments}
+          activities={activities}
+          onAddComment={handleAddComment}
+        />
+
+        {/* CENTRALIZED ACTIVITY TIMELINE */}
+
+        <ActivityTimeline
+          activities={activities}
+          getMemberName={getMemberName}
+        />
+
+        {/* AUDIT LOG */}
+
+        <AuditLog
+          logs={auditLogs}
+          getActorName={getMemberName}
+        />
+
+        <NotificationsPanel
+          notifications={notifications}
+          onMarkAsRead={handleMarkAsRead}
+          onMarkAllAsRead={handleMarkAllAsRead}
+          onDeleteNotification={handleDeleteNotification}
+          onClearAll={handleClearAllNotifications}
+        />
+
+        {unreadNotifications > 0 && (
+          <p className="text-center text-sm text-gray-500">
+            You have {unreadNotifications} unread notification
+            {unreadNotifications === 1 ? "" : "s"}.
+          </p>
+        )}
+      </div>
+
+      {/* CREATE / EDIT PROJECT MODAL */}
+
+      {showProjectModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
+            <h2 className="mb-5 text-xl font-bold text-gray-900">
+              {editingProject ? "Edit Project" : "Create Project"}
+            </h2>
+
+            <form onSubmit={handleSaveProject} className="space-y-4">
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-700">
+                  Project Name
+                </label>
+
+                <input
+                  type="text"
+                  required
+                  value={projectForm.name}
+                  onChange={(event) =>
+                    setProjectForm({
+                      ...projectForm,
+                      name: event.target.value,
+                    })
+                  }
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 outline-none focus:border-blue-500"
+                  placeholder="Enter project name"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-700">
+                  Description
+                </label>
+
+                <textarea
+                  value={projectForm.description}
+                  onChange={(event) =>
+                    setProjectForm({
+                      ...projectForm,
+                      description: event.target.value,
+                    })
+                  }
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 outline-none focus:border-blue-500"
+                  rows={3}
+                  placeholder="Describe the project"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-700">
+                  Due Date
+                </label>
+
+                <input
+                  type="date"
+                  value={projectForm.dueDate}
+                  onChange={(event) =>
+                    setProjectForm({
+                      ...projectForm,
+                      dueDate: event.target.value,
+                    })
+                  }
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-700">
+                  Team
+                </label>
+
+                <input
+                  type="text"
+                  value={projectForm.team}
+                  onChange={(event) =>
+                    setProjectForm({
+                      ...projectForm,
+                      team: event.target.value,
+                    })
+                  }
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 outline-none focus:border-blue-500"
+                  placeholder="e.g. Development Team"
+                />
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowProjectModal(false)}
+                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                >
+                  {editingProject ? "Save Changes" : "Create Project"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* VIEW PROJECT MODAL */}
+
+      {viewingProject && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
+            <h2 className="text-xl font-bold text-gray-900">
+              {viewingProject.name}
+            </h2>
+
+            <p className="mt-3 text-sm text-gray-600">
+              {viewingProject.description}
+            </p>
+
+            <div className="mt-5 space-y-3 text-sm text-gray-700">
+              <p>
+                <strong>Status:</strong> {viewingProject.status}
+              </p>
+
+              <p>
+                <strong>Team:</strong> {viewingProject.team || "Not set"}
+              </p>
+
+              <p>
+                <strong>Due Date:</strong>{" "}
+                {viewingProject.dueDate || "Not set"}
+              </p>
+
+              <p>
+                <strong>Progress:</strong> {viewingProject.progress}%
+              </p>
+            </div>
+
+            <div className="mt-6 h-2 overflow-hidden rounded-full bg-gray-200">
+              <div
+                className="h-full rounded-full bg-blue-600"
+                style={{ width: `${viewingProject.progress}%` }}
+              />
+            </div>
+
+            <div className="mt-6 flex justify-end">
+              <button
+                onClick={() => setViewingProject(null)}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
