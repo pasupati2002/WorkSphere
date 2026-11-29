@@ -1,0 +1,976 @@
+openapi: 3.0.3
+info:
+  title: WorkSphere Backend API
+  version: 1.0.0
+  description: 'REST API for the multi-tenant WorkSphere project management platform.
+
+    Authenticated resources are scoped to the organization in the access token.
+
+    '
+servers:
+- url: http://localhost:5000
+  description: Local development server
+tags:
+- name: Health
+- name: Authentication
+- name: Projects
+- name: Tasks
+- name: Organizations
+- name: Comments
+- name: Notifications
+- name: Attachments
+- name: Webhooks
+paths:
+  /api/health:
+    get:
+      tags:
+      - Health
+      summary: Check backend health
+      responses:
+        '200':
+          description: Backend is running
+  /api/db-health:
+    get:
+      tags:
+      - Health
+      summary: Check database connectivity
+      responses:
+        '200':
+          description: Database connection is healthy
+        '503':
+          description: Database unavailable
+  /api/auth/register-organization:
+    post:
+      tags:
+      - Authentication
+      summary: Register an organization and its first owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - organizationName
+              - name
+              - email
+              - password
+              properties:
+                organizationName:
+                  type: string
+                  maxLength: 150
+                name:
+                  type: string
+                  maxLength: 120
+                email:
+                  type: string
+                  format: email
+                  maxLength: 255
+                password:
+                  type: string
+                  minLength: 8
+      responses:
+        '201':
+          description: Organization and owner created
+        '400':
+          description: Invalid or missing input
+        '409':
+          description: Email already exists
+        '429':
+          description: Registration rate limit exceeded
+        '500':
+          description: Registration failed
+  /api/auth/register:
+    post:
+      tags:
+      - Authentication
+      summary: Register a user in the authenticated organization
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - organizationId
+              - name
+              - email
+              - password
+              properties:
+                organizationId:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                  maxLength: 120
+                email:
+                  type: string
+                  format: email
+                  maxLength: 255
+                password:
+                  type: string
+                  minLength: 8
+      responses:
+        '201':
+          description: User registered
+        '400':
+          description: Invalid input
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient role or another organization requested
+        '409':
+          description: Email already registered
+        '429':
+          description: Authentication rate limit exceeded
+  /api/auth/login:
+    post:
+      tags:
+      - Authentication
+      summary: Sign in and create an authenticated session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - organizationId
+              - email
+              - password
+              properties:
+                organizationId:
+                  type: string
+                  format: uuid
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Login successful; returns access and refresh tokens
+        '400':
+          description: Missing or invalid input
+        '401':
+          description: Invalid credentials
+        '429':
+          description: Authentication rate limit exceeded
+        '500':
+          description: Login failed
+  /api/auth/refresh:
+    post:
+      tags:
+      - Authentication
+      summary: Rotate a refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - refreshToken
+              properties:
+                refreshToken:
+                  type: string
+                  pattern: ^[a-fA-F0-9]{64}$
+      responses:
+        '200':
+          description: New access and refresh tokens returned
+        '400':
+          description: Invalid refresh token format
+        '401':
+          description: Token invalid, revoked, expired, or reused
+        '500':
+          description: Refresh failed
+  /api/auth/logout:
+    post:
+      tags:
+      - Authentication
+      summary: Revoke the current authenticated session
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Logged out successfully
+        '401':
+          description: Authentication required
+        '500':
+          description: Logout failed
+  /api/auth/me:
+    get:
+      tags:
+      - Authentication
+      summary: Get the current authenticated user
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Current user profile
+        '401':
+          description: Authentication required
+        '404':
+          description: User not found
+  /api/projects:
+    post:
+      tags:
+      - Projects
+      summary: Create a project
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                  nullable: true
+                status:
+                  type: string
+                  enum:
+                  - active
+                  - completed
+                  - on_hold
+                  default: active
+                startDate:
+                  type: string
+                  format: date
+                  nullable: true
+                dueDate:
+                  type: string
+                  format: date
+                  nullable: true
+      responses:
+        '201':
+          description: Project created
+        '400':
+          description: Invalid project input
+        '401':
+          description: Authentication required
+        '500':
+          description: Project creation failed
+    get:
+      tags:
+      - Projects
+      summary: List projects in the authenticated organization
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Organization projects and count
+        '401':
+          description: Authentication required
+        '500':
+          description: Project retrieval failed
+  /api/projects/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - Projects
+      summary: Get a project by ID
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Project details
+        '401':
+          description: Authentication required
+        '404':
+          description: Project not found in the organization
+    put:
+      tags:
+      - Projects
+      summary: Update a project
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                  nullable: true
+                status:
+                  type: string
+                  enum:
+                  - active
+                  - completed
+                  - on_hold
+                startDate:
+                  type: string
+                  format: date
+                dueDate:
+                  type: string
+                  format: date
+      responses:
+        '200':
+          description: Project updated
+        '400':
+          description: Invalid project input
+        '401':
+          description: Authentication required
+        '404':
+          description: Project not found
+    delete:
+      tags:
+      - Projects
+      summary: Delete a project
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Project deleted
+        '401':
+          description: Authentication required
+        '404':
+          description: Project not found
+  /api/tasks:
+    post:
+      tags:
+      - Tasks
+      summary: Create a task
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - projectId
+              - title
+              properties:
+                projectId:
+                  type: string
+                  format: uuid
+                title:
+                  type: string
+                description:
+                  type: string
+                  nullable: true
+                status:
+                  type: string
+                  enum:
+                  - todo
+                  - in_progress
+                  - review
+                  - completed
+                  default: todo
+                priority:
+                  type: string
+                  enum:
+                  - low
+                  - medium
+                  - high
+                  - urgent
+                  default: medium
+                assignedTo:
+                  type: string
+                  format: uuid
+                  nullable: true
+                dueDate:
+                  type: string
+                  format: date
+                  nullable: true
+      responses:
+        '201':
+          description: Task created
+        '400':
+          description: Invalid task input or assignee
+        '401':
+          description: Authentication required
+        '404':
+          description: Project not found in the organization
+        '500':
+          description: Task creation failed
+    get:
+      tags:
+      - Tasks
+      summary: List tasks in the authenticated organization
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Organization tasks and count
+        '401':
+          description: Authentication required
+        '500':
+          description: Task retrieval failed
+  /api/tasks/activity/all:
+    get:
+      tags:
+      - Tasks
+      summary: Get organization-wide task activity
+      description: Owner and admin access only. Returns at most 100 activity records.
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Organization activity records
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient role
+  /api/tasks/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - Tasks
+      summary: Get a task by ID
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Task details
+        '401':
+          description: Authentication required
+        '404':
+          description: Task not found
+    put:
+      tags:
+      - Tasks
+      summary: Update a task using optimistic concurrency
+      description: A current task version is required. Stale versions return HTTP
+        409.
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - version
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                  nullable: true
+                status:
+                  type: string
+                  enum:
+                  - todo
+                  - in_progress
+                  - review
+                  - completed
+                priority:
+                  type: string
+                  enum:
+                  - low
+                  - medium
+                  - high
+                  - urgent
+                assignedTo:
+                  type: string
+                  format: uuid
+                  nullable: true
+                dueDate:
+                  type: string
+                  format: date
+                  nullable: true
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: Task updated
+        '400':
+          description: Invalid task input
+        '401':
+          description: Authentication required
+        '404':
+          description: Task not found
+        '409':
+          description: Task version conflict
+        '428':
+          description: Task version required
+    delete:
+      tags:
+      - Tasks
+      summary: Delete a task and preserve its activity history
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Task deleted and activity recorded
+        '401':
+          description: Authentication required
+        '404':
+          description: Task not found
+  /api/tasks/{id}/activity:
+    get:
+      tags:
+      - Tasks
+      summary: Get activity for a task
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Task activity records; at most 50
+        '401':
+          description: Authentication required
+        '404':
+          description: Task not found
+  /api/organizations:
+    post:
+      tags:
+      - Organizations
+      summary: Organization creation endpoint (disabled)
+      description: This endpoint deliberately returns HTTP 403. Use the organization
+        registration endpoint instead.
+      security:
+      - BearerAuth: []
+      responses:
+        '403':
+          description: Organization creation through this endpoint is disabled
+  /api/organizations/members:
+    get:
+      tags:
+      - Organizations
+      summary: List organization members
+      description: Owner and admin access only.
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Organization members
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient role
+  /api/organizations/{id}:
+    get:
+      tags:
+      - Organizations
+      summary: Get organization details
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Organization details
+        '403':
+          description: Organization access denied
+        '404':
+          description: Organization not found
+  /api/comments/tasks/{taskId}:
+    parameters:
+    - name: taskId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - Comments
+      summary: Add a comment to a task
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - content
+              properties:
+                content:
+                  type: string
+                  minLength: 1
+      responses:
+        '201':
+          description: Comment created
+        '400':
+          description: Comment content is required
+        '404':
+          description: Task not found
+        '500':
+          description: Comment creation failed
+    get:
+      tags:
+      - Comments
+      summary: List comments for a task
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Task comments in chronological order
+        '404':
+          description: Task not found
+        '500':
+          description: Comment retrieval failed
+  /api/comments/{commentId}:
+    parameters:
+    - name: commentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    put:
+      tags:
+      - Comments
+      summary: Update a comment
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - content
+              properties:
+                content:
+                  type: string
+                  minLength: 1
+      responses:
+        '200':
+          description: Comment updated
+        '400':
+          description: Comment content is required
+        '404':
+          description: Comment not found or inaccessible
+    delete:
+      tags:
+      - Comments
+      summary: Delete a comment
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Comment deleted
+        '404':
+          description: Comment not found or inaccessible
+  /api/notifications:
+    get:
+      tags:
+      - Notifications
+      summary: List notifications for the current user
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: unread
+        in: query
+        description: Filter notifications by unread status
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: User notifications and pagination information
+        '400':
+          description: Invalid pagination or filter parameters
+        '401':
+          description: Authentication required
+  /api/notifications/{id}/read:
+    patch:
+      tags:
+      - Notifications
+      summary: Mark a notification as read
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Notification marked as read
+        '404':
+          description: Notification not found
+        '401':
+          description: Authentication required
+  /api/attachments/tasks/{taskId}:
+    parameters:
+    - name: taskId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - Attachments
+      summary: Upload an attachment to a task
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF, PNG, or JPEG file; maximum size 10 MB
+      responses:
+        '201':
+          description: Attachment uploaded
+        '400':
+          description: Unsupported file type or invalid file content
+        '401':
+          description: Authentication required
+        '404':
+          description: Task not found
+        '413':
+          description: File exceeds the 10 MB limit
+    get:
+      tags:
+      - Attachments
+      summary: List attachments for a task
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Task attachments
+        '401':
+          description: Authentication required
+  /api/attachments/{id}/download:
+    get:
+      tags:
+      - Attachments
+      summary: Download an attachment
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Attachment file
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Attachment not found
+  /api/attachments/{id}:
+    delete:
+      tags:
+      - Attachments
+      summary: Delete an attachment
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Attachment deleted
+        '403':
+          description: Access denied
+        '404':
+          description: Attachment not found
+  /api/webhooks:
+    post:
+      tags:
+      - Webhooks
+      summary: Register an outbound webhook
+      description: Owner/admin only. The generated signing secret is returned once
+        when the webhook is created.
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - endpointUrl
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                endpointUrl:
+                  type: string
+                  format: uri
+                  description: Public HTTPS endpoint
+                events:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                    - task.created
+                    - task.updated
+                    - task.deleted
+      responses:
+        '201':
+          description: Webhook registered; signing secret returned once
+        '400':
+          description: Invalid name, URL, or event selection
+        '401':
+          description: Authentication required
+        '403':
+          description: Owner/admin role required
+    get:
+      tags:
+      - Webhooks
+      summary: List organization webhooks
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Organization webhooks
+        '401':
+          description: Authentication required
+        '403':
+          description: Owner/admin role required
+  /api/webhooks/{id}/deliveries:
+    get:
+      tags:
+      - Webhooks
+      summary: List recent webhook delivery attempts
+      description: Returns at most 100 delivery records.
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Webhook delivery history
+        '400':
+          description: Invalid webhook ID
+        '404':
+          description: Webhook not found
+  /api/webhooks/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      tags:
+      - Webhooks
+      summary: Activate or deactivate a webhook
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - isActive
+              properties:
+                isActive:
+                  type: boolean
+      responses:
+        '200':
+          description: Webhook status updated
+        '400':
+          description: Invalid ID or isActive value
+        '404':
+          description: Webhook not found
+    delete:
+      tags:
+      - Webhooks
+      summary: Delete a webhook
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Webhook deleted
+        '400':
+          description: Invalid webhook ID
+        '404':
+          description: Webhook not found
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
