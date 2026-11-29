@@ -1,0 +1,6 @@
+﻿# WorkSphere code ownership
+# Replace the placeholder below with actual GitHub usernames before enabling
+# mandatory CODEOWNERS review rules.
+
+# Default ownership for all project files
+* @REPLACE_WITH_PROJECT_MAINTAINER

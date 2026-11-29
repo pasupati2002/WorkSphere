@@ -1,4 +1,4 @@
-﻿# Environment variables and secrets
+# Environment variables and secrets
 .env
 .env.*
 **/.env
@@ -43,3 +43,23 @@ Thumbs.db
 # Local backups
 *.backup
 *.bak
+
+# Migration script backups
+*.lock-backup
+
+# Local uploaded files
+/backend/storage/
+
+# Local Docker environment secrets
+.env.docker
+
+# Python environments and generated files
+.venv/
+**/.venv/
+venv/
+**/venv/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+**/.pytest_cache/
+*.py[cod]
