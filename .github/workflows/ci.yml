@@ -1,3 +1,4 @@
+
 name: WorkSphere CI
 
 on:
@@ -17,19 +18,77 @@ jobs:
   backend:
     name: Backend tests and build
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: worksphere_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: worksphere_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d worksphere_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      NODE_ENV: test
+      JWT_SECRET: worksphere_ci_test_secret_at_least_32_characters_long
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: worksphere_db
+      DB_USER: postgres
+      DB_PASSWORD: worksphere_test_password
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      REDIS_USERNAME: default
+      REDIS_PASSWORD: worksphere_test_password
+
     defaults:
       run:
         working-directory: backend
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Configure Redis password
+        run: |
+          node -e "const Redis = require('ioredis'); const r = new Redis({host: process.env.REDIS_HOST, port: Number(process.env.REDIS_PORT)}); r.config('SET', 'requirepass', process.env.REDIS_PASSWORD).then(() => r.disconnect()).catch(e => { console.error(e); r.disconnect(); process.exitCode = 1; });"
+
+      - name: Initialize database schema
+        run: |
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -f database/schema.sql
+
+      - name: Apply database migrations
+        run: npm run migrate
+
+      - name: Run backend tests
+        run: npm test
+
+      - name: Build backend
+        run: npm run build
 
   frontend:
     name: Frontend lint, tests and build
@@ -92,6 +151,7 @@ jobs:
         run: docker build -f analytics-service/Dockerfile analytics-service
       - name: Build Python processor
         run: docker build -f python-processor/Dockerfile python-processor
+
   playwright-e2e:
     name: Playwright browser tests
     runs-on: ubuntu-latest
