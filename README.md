@@ -1,4 +1,4 @@
-﻿# WorkSphere
+# WorkSphere
 
 WorkSphere is a multi-tenant project management and workflow platform. It is designed to support organizations, teams, projects, milestones, tasks, collaboration, notifications, and analytics.
 
@@ -72,6 +72,20 @@ See `python-processor/README.md` for setup, CSV processing, and report-generatio
 - Analytics API: run `python -m pytest` from `analytics-service/`.
 - Frontend browser tests: run `npx playwright test` from `frontend/`.
 
+## Continuous integration
+
+GitHub Actions workflow: `.github/workflows/ci.yml`.
+
+The workflow is configured to run:
+- Backend tests and TypeScript build.
+- Frontend lint, tests, and production build.
+- Python processor tests.
+- Analytics service tests.
+- Docker image builds for all four components.
+- Playwright browser tests.
+
+Triggers include pushes to `main` and `feature/**`, pull requests targeting `main`, and manual workflow dispatch. Check the GitHub Actions tab for actual run results; configuration alone does not prove a successful run.
+
 ## API documentation
 
 - Backend OpenAPI: `backend/docs/openapi.yaml`.
@@ -91,7 +105,7 @@ See `python-processor/README.md` for setup, CSV processing, and report-generatio
 - Docker and Docker Compose files exist, but container builds and runtime have not been verified.
 - Python processing and analytics integration with the main application remains outstanding.
 - Attachment storage currently uses local filesystem storage rather than verified cloud object storage.
-- GitHub remote workflows, pull requests, branch protection, and deployed CI execution remain outstanding.
+- GitHub Actions CI is configured for pushes to `main` and `feature/**`, and pull requests targeting `main`. Its successful execution on GitHub and branch protection are not yet verified.
 
 ## Component guides
 
