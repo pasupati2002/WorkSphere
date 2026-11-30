@@ -1,8 +1,9 @@
-# Environment variables and secrets
+﻿# Environment variables and secrets
 .env
 .env.*
 **/.env
 **/.env.*
+!**/.env.example
 
 # Private keys and certificates
 *.pem
@@ -63,3 +64,12 @@ __pycache__/
 .pytest_cache/
 **/.pytest_cache/
 *.py[cod]
+
+# Database backups (never commit)
+/backups/
+
+# Local test output and generated reports
+/frontend/build-output.txt
+/frontend/lint-output.txt
+/frontend/test-results/
+/frontend/playwright-report/
