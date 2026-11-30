@@ -7,7 +7,7 @@ type Project = {
   id: number;
   name: string;
   status: string;
-  progress: number;
+  progress: number | null;
 };
 
 type Task = {
@@ -56,12 +56,16 @@ export default function AnalyticsDashboard({
     ? Math.round((completedTasks / tasks.length) * 100)
     : 0;
 
-  const averageProgress = projects.length
+  const projectsWithProgress = projects.filter(
+    (project) => project.progress !== null
+  );
+
+  const averageProgress = projectsWithProgress.length
     ? Math.round(
-        projects.reduce(
-          (total, project) => total + project.progress,
+        projectsWithProgress.reduce(
+          (total, project) => total + (project.progress ?? 0),
           0
-        ) / projects.length
+        ) / projectsWithProgress.length
       )
     : 0;
 

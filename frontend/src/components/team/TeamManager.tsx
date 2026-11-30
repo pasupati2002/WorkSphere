@@ -12,7 +12,7 @@ export type TeamMember = {
 
 type TeamManagerProps = {
   members: TeamMember[];
-  onAddMember: (member: Omit<TeamMember, "id">) => void;
+  onAddMember: (member: Omit<TeamMember, "id"> & { password: string }) => void;
   onUpdateMember: (
     id: number,
     member: Omit<TeamMember, "id">
@@ -32,11 +32,13 @@ export default function TeamManager({
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [role, setRole] = useState("Developer");
 
   function resetForm() {
     setName("");
     setEmail("");
+    setPassword("");
     setRole("Developer");
     setEditingMember(null);
     setShowForm(false);
@@ -66,7 +68,8 @@ export default function TeamManager({
     if (editingMember) {
       onUpdateMember(editingMember.id, memberData);
     } else {
-      onAddMember(memberData);
+      if (password.length < 8) return;
+      onAddMember({ ...memberData, password });
     }
 
     resetForm();
@@ -243,6 +246,23 @@ export default function TeamManager({
                 />
               </div>
 
+              {!editingMember && (
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-700">
+                    Initial Password
+                  </label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="At least 8 characters"
+                    minLength={8}
+                    required
+                    autoComplete="new-password"
+                    className="w-full rounded-lg border border-gray-300 px-4 py-2"
+                  />
+                </div>
+              )}
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
                   Role

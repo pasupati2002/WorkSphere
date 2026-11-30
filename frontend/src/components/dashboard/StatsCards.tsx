@@ -19,7 +19,7 @@ export default function StatsCards({ stats }: StatsCardsProps) {
           Overview
         </h3>
         <p className="text-sm text-slate-500">
-          Here's a summary of your workspace.
+          Here&apos;s a summary of your workspace.
         </p>
       </div>
 

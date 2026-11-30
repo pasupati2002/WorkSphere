@@ -1,7 +1,9 @@
+
 "use client";
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 type LoginResponse = {
   success: boolean;
@@ -66,10 +68,7 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label
-              htmlFor="organizationId"
-              className="mb-2 block text-sm font-medium text-slate-700"
-            >
+            <label htmlFor="organizationId" className="mb-2 block text-sm font-medium text-slate-700">
               Organization ID
             </label>
             <input
@@ -85,10 +84,7 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label
-              htmlFor="email"
-              className="mb-2 block text-sm font-medium text-slate-700"
-            >
+            <label htmlFor="email" className="mb-2 block text-sm font-medium text-slate-700">
               Email address
             </label>
             <input
@@ -105,10 +101,7 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label
-              htmlFor="password"
-              className="mb-2 block text-sm font-medium text-slate-700"
-            >
+            <label htmlFor="password" className="mb-2 block text-sm font-medium text-slate-700">
               Password
             </label>
             <input
@@ -125,10 +118,7 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <p
-              role="alert"
-              className="rounded-lg bg-red-50 p-3 text-sm text-red-700"
-            >
+            <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
               {error}
             </p>
           )}
@@ -142,7 +132,17 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-slate-500">
+        <p className="mt-6 text-center text-sm text-slate-500">
+          New to WorkSphere?{" "}
+          <Link
+            href="/register"
+            className="font-semibold text-blue-600 hover:text-blue-700"
+          >
+            Create an account
+          </Link>
+        </p>
+
+        <p className="mt-4 text-center text-xs text-slate-500">
           Secure workspace access powered by WorkSphere
         </p>
       </section>

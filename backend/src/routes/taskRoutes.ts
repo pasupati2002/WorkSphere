@@ -1,6 +1,11 @@
 
 import { Router, Response } from "express";
 import pool from "../config/db";
+import { getNotificationQueue } from "../queues/notificationQueue";
+import { getEmailQueue } from "../queues/emailQueue";
+import { enqueueOrganizationWebhookEvent } from "../integrations/webhookEventService";
+import type { Server } from "socket.io";
+import { emitToOrganization } from "../realtime";
 import {
   authenticateToken,
   authorizeRoles,
@@ -161,6 +166,54 @@ router.post(
 
       await client.query("COMMIT");
 
+      const io = req.app.get("io") as Server | undefined;
+      if (io) {
+        emitToOrganization(io, organizationId, "task:created", { task });
+      }
+
+      if (task.assigned_to && task.assigned_to !== actorId) {
+        try {
+          await (await getNotificationQueue()).add(
+            "task-assigned",
+            {
+              organizationId,
+              recipientId: task.assigned_to,
+              type: "task_assigned",
+              message: `You have been assigned a task: ${task.title}`,
+              idempotencyKey: `task-assigned-${task.id}-${task.assigned_to}`,
+              metadata: {
+                taskId: task.id,
+                projectId: task.project_id,
+                taskTitle: task.title,
+              },
+            },
+            {
+              jobId: `task-assigned-${task.id}-${task.assigned_to}`,
+            }
+          );
+        } catch (queueError) {
+          console.error("Unable to queue task assignment notification:", queueError);
+        }
+      }
+
+      if (task.assigned_to && task.assigned_to !== actorId) {
+        try {
+          await (await getEmailQueue()).add(
+            "task-assignment-email",
+            {
+              organizationId,
+              recipientId: task.assigned_to,
+              taskId: task.id,
+              taskTitle: task.title,
+            },
+            {
+              jobId: `task-assigned-email-${task.id}-${task.assigned_to}`,
+            }
+          );
+        } catch (emailQueueError) {
+          console.error("Unable to queue task assignment email:", emailQueueError);
+        }
+      }
       return res.status(201).json({
         success: true,
         message: "Task created successfully",
@@ -502,19 +555,20 @@ router.put(
             description = COALESCE($2, description),
             status = COALESCE($3, status),
             priority = COALESCE($4, priority),
-            assigned_to = COALESCE($5, assigned_to),
-            due_date = COALESCE($6, due_date),
+            assigned_to = CASE WHEN $5::boolean THEN $6::uuid ELSE assigned_to END,
+            due_date = COALESCE($7, due_date),
             version = version + 1,
             updated_at = CURRENT_TIMESTAMP
-         WHERE id = $7
-           AND organization_id = $8
-           AND version = $9
+         WHERE id = $8
+           AND organization_id = $9
+           AND version = $10
          RETURNING *`,
         [
           title !== undefined ? title.trim() : null,
           description !== undefined ? description : null,
           status !== undefined ? status : null,
           priority !== undefined ? priority : null,
+          assignedTo !== undefined,
           assignedTo !== undefined ? assignedTo : null,
           dueDate !== undefined ? dueDate : null,
           id,
@@ -607,6 +661,57 @@ router.put(
 
       await client.query("COMMIT");
 
+      if (
+        existingTask.assigned_to !== updatedTask.assigned_to &&
+        updatedTask.assigned_to &&
+        updatedTask.assigned_to !== actorId
+      ) {
+        const assignmentJobId = `task-assigned-${updatedTask.id}-${updatedTask.assigned_to}-v${updatedTask.version}`;
+
+        try {
+          await (await getNotificationQueue()).add(
+            "task-assigned",
+            {
+              organizationId,
+              recipientId: updatedTask.assigned_to,
+              type: "task_assigned",
+              message: `You have been assigned a task: ${updatedTask.title}`,
+              idempotencyKey: assignmentJobId,
+              metadata: {
+                taskId: updatedTask.id,
+                projectId: updatedTask.project_id,
+                taskTitle: updatedTask.title,
+              },
+            },
+            { jobId: assignmentJobId }
+          );
+        } catch (queueError) {
+          console.error("Unable to queue reassignment notification:", queueError);
+        }
+
+        try {
+          await (await getEmailQueue()).add(
+            "task-assignment-email",
+            {
+              organizationId,
+              recipientId: updatedTask.assigned_to,
+              taskId: updatedTask.id,
+              taskTitle: updatedTask.title,
+            },
+            {
+              jobId: `task-assigned-email-${updatedTask.id}-${updatedTask.assigned_to}-v${updatedTask.version}`,
+            }
+          );
+        } catch (emailQueueError) {
+          console.error("Unable to queue reassignment email:", emailQueueError);
+        }
+      }
+
+      const io = req.app.get("io") as Server | undefined;
+      if (io) {
+        emitToOrganization(io, organizationId, "task:updated", { task: updatedTask });
+      }
+
       return res.status(200).json({
         success: true,
         message: "Task updated successfully",
@@ -696,6 +801,11 @@ router.delete(
       );
 
       await client.query("COMMIT");
+
+      const io = req.app.get("io") as Server | undefined;
+      if (io) {
+        emitToOrganization(io, organizationId, "task:deleted", { task });
+      }
 
       return res.status(200).json({
         success: true,

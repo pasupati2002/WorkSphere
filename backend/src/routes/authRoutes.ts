@@ -1,9 +1,12 @@
-﻿import { Router } from "express";
+
+import { Router } from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import type { PoolClient } from "pg";
 import pool from "../config/db";
 import {
   authenticateToken,
+  authorizeRoles,
   AuthenticatedRequest,
 } from "../middleware/authMiddleware";
 import {
@@ -28,24 +31,49 @@ function createAccessToken(payload: {
   return jwt.sign(payload, jwtSecret, { expiresIn: "15m" });
 }
 
-// USER REGISTRATION
-router.post("/register", async (req, res) => {
+// CREATE ORGANIZATION AND FIRST OWNER
+router.post("/register-organization", async (req, res) => {
+  let client: PoolClient | undefined;
+  let transactionStarted = false;
+
   try {
-    const { organizationId, name, email, password } = req.body;
+    const { organizationName, name, email, password } = req.body;
 
     if (
-      typeof organizationId !== "string" ||
+      typeof organizationName !== "string" ||
       typeof name !== "string" ||
       typeof email !== "string" ||
       typeof password !== "string" ||
-      !organizationId.trim() ||
+      !organizationName.trim() ||
       !name.trim() ||
       !email.trim() ||
       !password
     ) {
       return res.status(400).json({
         success: false,
-        message: "Organization ID, name, email and password are required",
+        message:
+          "Organization name, owner name, email and password are required",
+      });
+    }
+
+    if (organizationName.trim().length > 150) {
+      return res.status(400).json({
+        success: false,
+        message: "Organization name cannot exceed 150 characters",
+      });
+    }
+
+    if (name.trim().length > 120) {
+      return res.status(400).json({
+        success: false,
+        message: "Owner name cannot exceed 120 characters",
+      });
+    }
+
+    if (email.trim().length > 255) {
+      return res.status(400).json({
+        success: false,
+        message: "Email address is too long",
       });
     }
 
@@ -57,62 +85,202 @@ router.post("/register", async (req, res) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    const organization = await pool.query(
-      "SELECT id FROM organizations WHERE id = $1",
-      [organizationId]
-    );
-
-    if (organization.rows.length === 0) {
-      return res.status(404).json({
+    if (!emailPattern.test(normalizedEmail)) {
+      return res.status(400).json({
         success: false,
-        message: "Organization not found",
+        message: "Please provide a valid email address",
       });
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
 
-    const result = await pool.query(
+    client = await pool.connect();
+
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    const organizationResult = await client.query(
+      `INSERT INTO organizations (name)
+       VALUES ($1)
+       RETURNING id, name, created_at`,
+      [organizationName.trim()]
+    );
+
+    const organization = organizationResult.rows[0];
+
+    const userResult = await client.query(
       `INSERT INTO users
-        (organization_id, name, email, password_hash)
-       VALUES ($1, $2, $3, $4)
+        (organization_id, name, email, password_hash, role)
+       VALUES ($1, $2, $3, $4, 'owner')
        RETURNING id, organization_id, name, email, role, created_at`,
       [
-        organizationId,
+        organization.id,
         name.trim(),
         normalizedEmail,
         passwordHash,
       ]
     );
 
+    await client.query("COMMIT");
+    transactionStarted = false;
+
     return res.status(201).json({
       success: true,
-      message: "User registered successfully",
-      user: result.rows[0],
+      message: "Organization account created successfully",
+      organization: {
+        id: organization.id,
+        name: organization.name,
+      },
+      user: userResult.rows[0],
     });
   } catch (error: any) {
+    if (client && transactionStarted) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error("Registration rollback error:", rollbackError);
+      }
+    }
+
     if (error.code === "23505") {
       return res.status(409).json({
         success: false,
-        message: "This email is already registered in this organization",
+        message: "An account with this email already exists",
       });
     }
 
-    if (error.code === "22P02") {
+    if (error.code === "22001") {
       return res.status(400).json({
         success: false,
-        message: "Invalid organization ID",
+        message: "One of the provided fields is too long",
       });
     }
 
-    console.error("Registration error:", error);
+    console.error("Organization registration error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Registration failed",
+      message: "Unable to create organization account",
     });
+  } finally {
+    client?.release();
   }
 });
+
+// USER REGISTRATION IN AN EXISTING ORGANIZATION
+// Only authenticated Owners and Admins can register users.
+router.post(
+  "/register",
+  authenticateToken,
+  authorizeRoles("owner", "admin"),
+  async (req, res) => {
+    try {
+      const { organizationId, name, email, password } = req.body;
+
+      if (
+        typeof organizationId !== "string" ||
+        typeof name !== "string" ||
+        typeof email !== "string" ||
+        typeof password !== "string" ||
+        !organizationId.trim() ||
+        !name.trim() ||
+        !email.trim() ||
+        !password
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Organization ID, name, email and password are required",
+        });
+      }
+
+      const authenticatedReq = req as AuthenticatedRequest;
+      const authenticatedOrganizationId =
+        authenticatedReq.user!.organizationId;
+
+      if (organizationId.trim() !== authenticatedOrganizationId) {
+        return res.status(403).json({
+          success: false,
+          message: "You cannot register users in another organization",
+        });
+      }
+
+      if (name.trim().length > 120) {
+        return res.status(400).json({
+          success: false,
+          message: "Name cannot exceed 120 characters",
+        });
+      }
+
+      if (email.trim().length > 255) {
+        return res.status(400).json({
+          success: false,
+          message: "Email address is too long",
+        });
+      }
+
+      if (password.length < 8) {
+        return res.status(400).json({
+          success: false,
+          message: "Password must contain at least 8 characters",
+        });
+      }
+
+      const normalizedEmail = email.trim().toLowerCase();
+      const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+      if (!emailPattern.test(normalizedEmail)) {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide a valid email address",
+        });
+      }
+
+      const passwordHash = await bcrypt.hash(password, 12);
+
+      const result = await pool.query(
+        `INSERT INTO users
+          (organization_id, name, email, password_hash)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, organization_id, name, email, role, created_at`,
+        [
+          authenticatedOrganizationId,
+          name.trim(),
+          normalizedEmail,
+          passwordHash,
+        ]
+      );
+
+      return res.status(201).json({
+        success: true,
+        message: "User registered successfully",
+        user: result.rows[0],
+      });
+    } catch (error: any) {
+      if (error.code === "23505") {
+        return res.status(409).json({
+          success: false,
+          message: "This email is already registered in this organization",
+        });
+      }
+
+      if (error.code === "22P02") {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid organization ID",
+        });
+      }
+
+      console.error("Registration error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Registration failed",
+      });
+    }
+  }
+);
 
 // USER LOGIN
 router.post("/login", async (req, res) => {
@@ -136,7 +304,7 @@ router.post("/login", async (req, res) => {
     const normalizedEmail = email.trim().toLowerCase();
 
     const result = await pool.query(
-      `SELECT id, organization_id, name, email, password_hash, role
+      `SELECT id, organization_id, name, email, password_hash, role, is_active
        FROM users
        WHERE organization_id = $1 AND email = $2`,
       [organizationId, normalizedEmail]
@@ -151,6 +319,7 @@ router.post("/login", async (req, res) => {
 
     const user = result.rows[0];
 
+
     const passwordMatches = await bcrypt.compare(
       password,
       user.password_hash
@@ -163,10 +332,24 @@ router.post("/login", async (req, res) => {
       });
     }
 
+    if (!user.is_active) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid organization ID, email or password",
+      });
+    }
+
     const session = await createAuthSession(
       user.id,
       user.organization_id
     );
+
+    if (!session) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid organization ID, email or password",
+      });
+    }
 
     const token = createAccessToken({
       userId: user.id,

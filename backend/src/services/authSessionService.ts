@@ -1,4 +1,4 @@
-﻿import crypto from "crypto";
+import crypto from "crypto";
 import pool from "../config/db";
 
 export function generateRefreshToken(): string {
@@ -18,11 +18,26 @@ export async function createAuthSession(
 ): Promise<{
   sessionId: string;
   refreshToken: string;
-}> {
+} | null> {
   const client = await pool.connect();
 
   try {
     await client.query("BEGIN");
+
+    const activeUser = await client.query(
+      `SELECT id
+       FROM users
+       WHERE id = $1
+         AND organization_id = $2
+         AND is_active = TRUE
+       FOR UPDATE`,
+      [userId, organizationId]
+    );
+
+    if (activeUser.rows.length === 0) {
+      await client.query("COMMIT");
+      return null;
+    }
 
     const refreshToken = generateRefreshToken();
     const tokenHash = hashRefreshToken(refreshToken);
@@ -88,7 +103,8 @@ export async function rotateRefreshToken(
          s.organization_id,
          s.revoked_at,
          s.expires_at AS session_expires_at,
-         u.role
+         u.role,
+         u.is_active
        FROM auth_refresh_tokens h
        INNER JOIN auth_sessions s ON s.id = h.session_id
        INNER JOIN users u
@@ -105,6 +121,12 @@ export async function rotateRefreshToken(
     }
 
     const record = result.rows[0];
+
+    if (!record.is_active) {
+      await client.query("UPDATE auth_sessions SET revoked_at = COALESCE(revoked_at, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP WHERE id = $1", [record.session_id]);
+      await client.query("COMMIT");
+      return { status: "invalid" };
+    }
 
     if (record.used_at) {
       await client.query(

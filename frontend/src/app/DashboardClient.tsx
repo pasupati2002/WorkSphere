@@ -1,8 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
-
+import { useEffect, useState } from "react";
 import DashboardHeader from "@/components/dashboard/DashboardHeader";
 import StatsCards from "@/components/dashboard/StatsCards";
 import RecentProjects from "@/components/dashboard/RecentProjects";
@@ -47,104 +46,11 @@ type Project = {
   id: number;
   name: string;
   description: string;
-  progress: number;
+  progress: number | null;
   status: string;
   dueDate: string;
   team: string;
 };
-
-const initialProjects: Project[] = [
-  {
-    id: 1,
-    name: "Website Redesign",
-    description: "Complete company website redesign",
-    progress: 65,
-    status: "In Progress",
-    dueDate: "2026-12-15",
-    team: "Design Team",
-  },
-  {
-    id: 2,
-    name: "Mobile Application",
-    description: "Build the new mobile application",
-    progress: 40,
-    status: "In Progress",
-    dueDate: "2026-12-20",
-    team: "Development",
-  },
-  {
-    id: 3,
-    name: "Marketing Campaign",
-    description: "Q4 marketing campaign launch",
-    progress: 85,
-    status: "In Progress",
-    dueDate: "2026-12-05",
-    team: "Marketing",
-  },
-  {
-    id: 4,
-    name: "CRM Integration",
-    description: "Integrate the CRM platform",
-    progress: 20,
-    status: "Planning",
-    dueDate: "2027-01-10",
-    team: "Engineering",
-  },
-];
-
-const initialMembers: TeamMember[] = [
-  {
-    id: 1,
-    name: "Alex Morgan",
-    email: "alex@example.com",
-    role: "Manager",
-  },
-  {
-    id: 2,
-    name: "Jamie Lee",
-    email: "jamie@example.com",
-    role: "Developer",
-  },
-  {
-    id: 3,
-    name: "Taylor Smith",
-    email: "taylor@example.com",
-    role: "Designer",
-  },
-];
-
-const initialTasks: Task[] = [
-  {
-    id: 1,
-    projectId: 1,
-    title: "Design Homepage",
-    description: "Create homepage UI",
-    priority: "High",
-    status: "In Progress",
-    dueDate: "2026-12-10",
-    assigneeId: 3,
-  },
-  {
-    id: 2,
-    projectId: 1,
-    title: "Develop Login Page",
-    description: "Implement login functionality",
-    priority: "Medium",
-    status: "To Do",
-    dueDate: "2026-12-15",
-    assigneeId: 2,
-  },
-  {
-    id: 3,
-    projectId: 2,
-    title: "Build App Navigation",
-    description: "Create mobile navigation",
-    priority: "High",
-    status: "Completed",
-    dueDate: "2026-12-12",
-    assigneeId: 1,
-  },
-];
 
 const initialComments: TaskComment[] = [
   {
@@ -327,9 +233,151 @@ const initialWorkflowRules: WorkflowRule[] = [
 ];
 
 export default function Home() {
-  const [projects, setProjects] = useState<Project[]>(initialProjects);
-  const [members, setMembers] = useState<TeamMember[]>(initialMembers);
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
+  const [projects, setProjects] = useState<Project[]>([]);
+  useEffect(() => {
+    const loadProjects = async () => {
+      try {
+        const response = await fetch("/api/projects", {
+          method: "GET",
+          cache: "no-store",
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to load projects.");
+        }
+
+        const loadedProjects: Project[] = (data.projects || []).map(
+          (project: {
+            id: number;
+            name: string;
+            description: string | null;
+            status: string;
+            due_date: string | null;
+          }) => ({
+            id: project.id,
+            name: project.name,
+            description: project.description || "",
+            progress: null,
+            status:
+              project.status === "active"
+                ? "In Progress"
+                : project.status === "completed"
+                  ? "Completed"
+                  : project.status === "on_hold"
+                    ? "On Hold"
+                    : project.status,
+            dueDate: project.due_date
+              ? project.due_date.slice(0, 10)
+              : "",
+            team: "",
+          })
+        );
+
+        setProjects(loadedProjects);
+      } catch (error) {
+        console.error("Project loading error:", error);
+      }
+    };
+
+    loadProjects();
+  }, []);
+  const [members, setMembers] = useState<TeamMember[]>([]);
+
+  useEffect(() => {
+    const loadMembers = async () => {
+      try {
+        const response = await fetch("/api/organizations/members");
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to load team members.");
+        }
+
+        const loadedMembers: TeamMember[] = (data.members || []).map(
+          (member: {
+            id: number;
+            name: string;
+            email: string;
+            role: string;
+          }) => ({
+            id: member.id,
+            name: member.name,
+            email: member.email,
+            role: member.role,
+          })
+        );
+
+        setMembers(loadedMembers);
+      } catch (error) {
+        console.error("Failed to load team members:", error);
+      }
+    };
+
+    loadMembers();
+  }, []);
+  const [tasks, setTasks] = useState<Task[]>([]);
+
+  useEffect(() => {
+    const loadTasks = async () => {
+      try {
+        const response = await fetch("/api/tasks", {
+          method: "GET",
+          cache: "no-store",
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to load tasks.");
+        }
+
+        const loadedTasks: Task[] = (data.tasks || []).map(
+          (task: {
+            id: number;
+            project_id: number;
+            title: string;
+            description: string | null;
+            status: string;
+            priority: string;
+            assigned_to: number | null;
+            due_date: string | null;
+            version: number;
+          }) => ({
+            id: task.id,
+            projectId: task.project_id,
+            title: task.title,
+            description: task.description || "",
+            status:
+              task.status === "todo"
+                ? "To Do"
+                : task.status === "in_progress"
+                  ? "In Progress"
+                  : task.status === "review"
+                    ? "Review"
+                    : task.status === "completed"
+                      ? "Completed"
+                      : task.status,
+            priority:
+              task.priority.charAt(0).toUpperCase() +
+              task.priority.slice(1),
+            assigneeId: task.assigned_to,
+            dueDate: task.due_date
+              ? String(task.due_date).slice(0, 10)
+              : "",
+            version: task.version,
+          })
+        );
+
+        setTasks(loadedTasks);
+      } catch (error) {
+        console.error("Task loading error:", error);
+      }
+    };
+
+    loadTasks();
+  }, []);
   const [comments, setComments] = useState<TaskComment[]>(initialComments);
   const [activities, setActivities] = useState<TaskActivity[]>(initialActivities);
   const [notifications, setNotifications] = useState<Notification[]>(initialNotifications);
@@ -567,136 +615,251 @@ export default function Home() {
     setShowProjectModal(true);
   };
 
-  const handleSaveProject = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSaveProject = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (!projectForm.name.trim()) return;
 
-    if (editingProject) {
-      setProjects((previous) =>
-        previous.map((project) =>
-          project.id === editingProject.id
-            ? { ...project, ...projectForm }
-            : project
-        )
+    const backendStatus = editingProject
+      ? editingProject.status === "Completed"
+        ? "completed"
+        : editingProject.status === "On Hold"
+          ? "on_hold"
+          : "active"
+      : "active";
+
+    try {
+      const response = await fetch(
+        editingProject
+          ? `/api/projects/${editingProject.id}`
+          : "/api/projects",
+        {
+          method: editingProject ? "PUT" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: projectForm.name.trim(),
+            description: projectForm.description,
+            status: backendStatus,
+            dueDate: projectForm.dueDate || null,
+          }),
+        }
       );
 
-      addAuditLog(
-        "Project",
-        editingProject.id,
-        "Project Updated",
-        `Project "${projectForm.name}" was updated.`
-      );
-    } else {
-      const newProject: Project = {
-        id: Date.now(),
-        ...projectForm,
-        progress: 0,
-        status: "Planning",
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to save project.");
+      }
+
+      const saved = data.project;
+
+      if (!saved) {
+        throw new Error("The API did not return the saved project.");
+      }
+
+      const savedProject: Project = {
+        id: saved.id,
+        name: saved.name,
+        description: saved.description || "",
+        progress: null,
+        status:
+          saved.status === "active"
+            ? "In Progress"
+            : saved.status === "completed"
+              ? "Completed"
+              : saved.status === "on_hold"
+                ? "On Hold"
+                : saved.status,
+        dueDate: saved.due_date ? String(saved.due_date).slice(0, 10) : "",
+        team: "",
       };
 
-      setProjects((previous) => [...previous, newProject]);
+      if (editingProject) {
+        setProjects((previous) =>
+          previous.map((project) =>
+            project.id === editingProject.id ? savedProject : project
+          )
+        );
 
-      addAuditLog(
-        "Project",
-        newProject.id,
-        "Project Created",
-        `Project "${newProject.name}" was created.`
-      );
+        addAuditLog(
+          "Project",
+          savedProject.id,
+          "Project Updated",
+          `Project "${savedProject.name}" was updated.`
+        );
+      } else {
+        setProjects((previous) => [...previous, savedProject]);
+
+        addAuditLog(
+          "Project",
+          savedProject.id,
+          "Project Created",
+          `Project "${savedProject.name}" was created.`
+        );
+      }
+
+      setShowProjectModal(false);
+      setEditingProject(null);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Unable to save project.");
     }
-
-    setShowProjectModal(false);
-    setEditingProject(null);
   };
-
-  const handleDeleteProject = (project: Project) => {
+  const handleDeleteProject = async (project: Project) => {
     if (!window.confirm(`Are you sure you want to delete "${project.name}"?`)) {
       return;
     }
 
-    addAuditLog(
-      "Project",
-      project.id,
-      "Project Deleted",
-      `Project "${project.name}" and its related records were deleted.`
-    );
+    try {
+      const response = await fetch(`/api/projects/${project.id}`, {
+        method: "DELETE",
+      });
 
-    const projectTaskIds = tasks
-      .filter((task) => task.projectId === project.id)
-      .map((task) => task.id);
+      const data = await response.json();
 
-    setProjects((previous) =>
-      previous.filter((item) => item.id !== project.id)
-    );
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to delete project.");
+      }
 
-    setTasks((previous) =>
-      previous.filter((task) => task.projectId !== project.id)
-    );
+      addAuditLog(
+        "Project",
+        project.id,
+        "Project Deleted",
+        `Project "${project.name}" and its related records were deleted.`
+      );
 
-    setComments((previous) =>
-      previous.filter((comment) => !projectTaskIds.includes(comment.taskId))
-    );
+      const projectTaskIds = tasks
+        .filter((task) => task.projectId === project.id)
+        .map((task) => task.id);
 
-    setActivities((previous) =>
-      previous.filter((activity) => !projectTaskIds.includes(activity.taskId))
-    );
+      setProjects((previous) =>
+        previous.filter((item) => item.id !== project.id)
+      );
 
-    setSubtasks((previous) =>
-      previous.filter((subtask) => !projectTaskIds.includes(subtask.taskId))
-    );
+      setTasks((previous) =>
+        previous.filter((task) => task.projectId !== project.id)
+      );
 
-    setMilestones((previous) =>
-      previous.filter((milestone) => milestone.projectId !== project.id)
-    );
-  };
+      setComments((previous) =>
+        previous.filter((comment) => !projectTaskIds.includes(comment.taskId))
+      );
+
+      setActivities((previous) =>
+        previous.filter((activity) => !projectTaskIds.includes(activity.taskId))
+      );
+
+      setSubtasks((previous) =>
+        previous.filter((subtask) => !projectTaskIds.includes(subtask.taskId))
+      );
+
+      setMilestones((previous) =>
+        previous.filter((milestone) => milestone.projectId !== project.id)
+      );
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Unable to delete project.");
+    }
+  };;
 
   // TASK FUNCTIONS
 
-  const handleAddTask = (taskData: Omit<Task, "id">) => {
-    const newTask: Task = {
-      ...taskData,
-      id: Date.now(),
-    };
-
+  const handleAddTask = async (taskData: Omit<Task, "id">) => {
     const automatedTask = applyWorkflowRules(
       "Task Created",
-      newTask
+      { ...taskData, id: 0 }
     );
 
-    setTasks((previous) => [...previous, automatedTask]);
+    const statusMap: Record<string, string> = {
+      "To Do": "todo",
+      "In Progress": "in_progress",
+      Review: "review",
+      Completed: "completed",
+    };
 
-    addAuditLog(
-      "Task",
-      automatedTask.id,
-      "Task Created",
-      `Task "${automatedTask.title}" was created.`
-    );
+    try {
+      const response = await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: automatedTask.projectId,
+          title: automatedTask.title,
+          description: automatedTask.description,
+          status: statusMap[automatedTask.status] || "todo",
+          priority: automatedTask.priority.toLowerCase(),
+          assignedTo: automatedTask.assigneeId,
+          dueDate: automatedTask.dueDate || null,
+        }),
+      });
 
-    addActivity(
-      automatedTask.id,
-      currentMemberId,
-      "Task created",
-      `${automatedTask.title} was created`
-    );
+      const data = await response.json();
 
-    if (automatedTask.assigneeId) {
+      if (!response.ok || !data.task) {
+        throw new Error(data.message || "Unable to create task.");
+      }
+
+      const saved = data.task;
+
+      const newTask: Task = {
+        id: saved.id,
+        projectId: saved.project_id,
+        title: saved.title,
+        description: saved.description || "",
+        status:
+          saved.status === "todo"
+            ? "To Do"
+            : saved.status === "in_progress"
+              ? "In Progress"
+              : saved.status === "review"
+                ? "Review"
+                : saved.status === "completed"
+                  ? "Completed"
+                  : saved.status,
+        priority:
+          saved.priority.charAt(0).toUpperCase() +
+          saved.priority.slice(1),
+        assigneeId: saved.assigned_to,
+        dueDate: saved.due_date
+          ? String(saved.due_date).slice(0, 10)
+          : "",
+        version: saved.version,
+      };
+
+      setTasks((previous) => [...previous, newTask]);
+
+      addAuditLog(
+        "Task",
+        newTask.id,
+        "Task Created",
+        `Task "${newTask.title}" was created.`
+      );
+
       addActivity(
-        automatedTask.id,
+        newTask.id,
         currentMemberId,
-        "Task assigned",
-        `Task assigned to ${getMemberName(automatedTask.assigneeId)}`
+        "Task created",
+        `${newTask.title} was created`
       );
 
-      addNotification(
-        automatedTask.assigneeId,
-        "New task assigned",
-        `You have been assigned to ${automatedTask.title}.`,
-        "assignment"
-      );
+      if (newTask.assigneeId) {
+        addActivity(
+          newTask.id,
+          currentMemberId,
+          "Task assigned",
+          `Task assigned to ${getMemberName(newTask.assigneeId)}`
+        );
+
+        addNotification(
+          newTask.assigneeId,
+          "New task assigned",
+          `You have been assigned to ${newTask.title}.`,
+          "assignment"
+        );
+      }
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Unable to create task.");
     }
   };
-
-  const handleUpdateTask = (
+  const handleUpdateTask = async (
     id: number,
     updatedTask: Omit<Task, "id">
   ) => {
@@ -704,127 +867,250 @@ export default function Home() {
 
     if (!oldTask) return;
 
+    if (oldTask.version === undefined) {
+      alert("Task version is missing. Please reload the dashboard and try again.");
+      return;
+    }
+
     let finalTask: Task = {
       ...updatedTask,
       id,
+      version: oldTask.version,
     };
 
     if (oldTask.status !== updatedTask.status) {
-      finalTask = applyWorkflowRules(
-        "Status Changed",
-        finalTask
-      );
+      finalTask = applyWorkflowRules("Status Changed", finalTask);
     }
 
-    setTasks((previous) =>
-      previous.map((task) =>
-        task.id === id ? finalTask : task
-      )
-    );
+    const statusMap: Record<string, string> = {
+      "To Do": "todo",
+      "In Progress": "in_progress",
+      Review: "review",
+      Completed: "completed",
+    };
 
-    addAuditLog(
-      "Task",
-      id,
-      "Task Updated",
-      `Task "${finalTask.title}" was updated.`
-    );
+    try {
+      const response = await fetch(`/api/tasks/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          version: oldTask.version,
+          title: finalTask.title,
+          description: finalTask.description,
+          status: statusMap[finalTask.status] || "todo",
+          priority: finalTask.priority.toLowerCase(),
+          assignedTo: finalTask.assigneeId,
+          dueDate: finalTask.dueDate || null,
+        }),
+      });
 
-    if (oldTask.assigneeId !== finalTask.assigneeId) {
-      addActivity(
-        id,
-        currentMemberId,
-        "Task assigned",
-        `Task reassigned to ${
-          finalTask.assigneeId
-            ? getMemberName(finalTask.assigneeId)
-            : "No one"
-        }`
+      const data = await response.json();
+
+      if (!response.ok || !data.task) {
+        if (response.status === 409) {
+          throw new Error("This task was changed elsewhere. Please reload the dashboard before editing it again.");
+        }
+
+        throw new Error(data.message || "Unable to update task.");
+      }
+
+      const saved = data.task;
+
+      finalTask = {
+        id: saved.id,
+        projectId: saved.project_id,
+        title: saved.title,
+        description: saved.description || "",
+        status:
+          saved.status === "todo"
+            ? "To Do"
+            : saved.status === "in_progress"
+              ? "In Progress"
+              : saved.status === "review"
+                ? "Review"
+                : saved.status === "completed"
+                  ? "Completed"
+                  : saved.status,
+        priority:
+          saved.priority.charAt(0).toUpperCase() +
+          saved.priority.slice(1),
+        assigneeId: saved.assigned_to,
+        dueDate: saved.due_date
+          ? String(saved.due_date).slice(0, 10)
+          : "",
+        version: saved.version,
+      };
+
+      setTasks((previous) =>
+        previous.map((task) => task.id === id ? finalTask : task)
       );
 
-      if (finalTask.assigneeId) {
-        addNotification(
-          finalTask.assigneeId,
-          "Task assigned to you",
-          `You have been assigned to ${finalTask.title}.`,
-          "assignment"
+      addAuditLog(
+        "Task",
+        id,
+        "Task Updated",
+        `Task "${finalTask.title}" was updated.`
+      );
+
+      if (oldTask.assigneeId !== finalTask.assigneeId) {
+        addActivity(
+          id,
+          currentMemberId,
+          "Task assigned",
+          `Task reassigned to ${
+            finalTask.assigneeId
+              ? getMemberName(finalTask.assigneeId)
+              : "No one"
+          }`
+        );
+
+        if (finalTask.assigneeId) {
+          addNotification(
+            finalTask.assigneeId,
+            "Task assigned to you",
+            `You have been assigned to ${finalTask.title}.`,
+            "assignment"
+          );
+        }
+      }
+
+      if (oldTask.priority !== finalTask.priority) {
+        addActivity(
+          id,
+          currentMemberId,
+          "Priority changed",
+          `Priority changed from ${oldTask.priority} to ${finalTask.priority}`
+        );
+
+        if (finalTask.assigneeId) {
+          addNotification(
+            finalTask.assigneeId,
+            "Task priority updated",
+            `${finalTask.title} priority changed to ${finalTask.priority}.`,
+            "task"
+          );
+        }
+      }
+
+      if (oldTask.title !== finalTask.title) {
+        addActivity(
+          id,
+          currentMemberId,
+          "Task updated",
+          `Task title changed to ${finalTask.title}`
         );
       }
-    }
-
-    if (oldTask.priority !== finalTask.priority) {
-      addActivity(
-        id,
-        currentMemberId,
-        "Priority changed",
-        `Priority changed from ${oldTask.priority} to ${finalTask.priority}`
-      );
-
-      if (finalTask.assigneeId) {
-        addNotification(
-          finalTask.assigneeId,
-          "Task priority updated",
-          `${finalTask.title} priority changed to ${finalTask.priority}.`,
-          "task"
-        );
-      }
-    }
-
-    if (oldTask.title !== finalTask.title) {
-      addActivity(
-        id,
-        currentMemberId,
-        "Task updated",
-        `Task title changed to ${finalTask.title}`
-      );
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Unable to update task.");
     }
   };
-
-  const handleUpdateTaskStatus = (id: number, status: string) => {
+  const handleUpdateTaskStatus = async (id: number, status: string) => {
     const task = tasks.find((item) => item.id === id);
 
     if (!task || task.status === status) return;
+
+    if (task.version === undefined) {
+      alert("Task version is missing. Please reload the dashboard and try again.");
+      return;
+    }
 
     let updatedTask: Task = {
       ...task,
       status,
     };
 
-    updatedTask = applyWorkflowRules(
-      "Status Changed",
-      updatedTask
-    );
+    updatedTask = applyWorkflowRules("Status Changed", updatedTask);
 
-    setTasks((previous) =>
-      previous.map((item) =>
-        item.id === id ? updatedTask : item
-      )
-    );
+    const statusMap: Record<string, string> = {
+      "To Do": "todo",
+      "In Progress": "in_progress",
+      Review: "review",
+      Completed: "completed",
+    };
 
-    addAuditLog(
-      "Task",
-      id,
-      "Task Status Changed",
-      `"${task.title}" status changed from ${task.status} to ${status}.`
-    );
+    try {
+      const response = await fetch(`/api/tasks/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          version: task.version,
+          title: updatedTask.title,
+          description: updatedTask.description,
+          status: statusMap[updatedTask.status] || "todo",
+          priority: updatedTask.priority.toLowerCase(),
+          assignedTo: updatedTask.assigneeId,
+          dueDate: updatedTask.dueDate || null,
+        }),
+      });
 
-    addActivity(
-      id,
-      currentMemberId,
-      "Status changed",
-      `Status changed from ${task.status} to ${status}`
-    );
+      const data = await response.json();
 
-    if (updatedTask.assigneeId) {
-      addNotification(
-        updatedTask.assigneeId,
-        "Task status updated",
-        `${updatedTask.title} status changed to ${status}.`,
-        "status"
+      if (!response.ok || !data.task) {
+        if (response.status === 409) {
+          throw new Error("This task was changed elsewhere. Please reload the dashboard.");
+        }
+
+        throw new Error(data.message || "Unable to update task status.");
+      }
+
+      const saved = data.task;
+
+      const savedTask: Task = {
+        id: saved.id,
+        projectId: saved.project_id,
+        title: saved.title,
+        description: saved.description || "",
+        status:
+          saved.status === "todo"
+            ? "To Do"
+            : saved.status === "in_progress"
+              ? "In Progress"
+              : saved.status === "review"
+                ? "Review"
+                : saved.status === "completed"
+                  ? "Completed"
+                  : saved.status,
+        priority:
+          saved.priority.charAt(0).toUpperCase() +
+          saved.priority.slice(1),
+        assigneeId: saved.assigned_to,
+        dueDate: saved.due_date
+          ? String(saved.due_date).slice(0, 10)
+          : "",
+        version: saved.version,
+      };
+
+      setTasks((previous) =>
+        previous.map((item) => item.id === id ? savedTask : item)
       );
+
+      addAuditLog(
+        "Task",
+        id,
+        "Task Status Changed",
+        `"${task.title}" status changed from ${task.status} to ${savedTask.status}.`
+      );
+
+      addActivity(
+        id,
+        currentMemberId,
+        "Status changed",
+        `Status changed from ${task.status} to ${savedTask.status}`
+      );
+
+      if (savedTask.assigneeId) {
+        addNotification(
+          savedTask.assigneeId,
+          "Task status updated",
+          `${savedTask.title} status changed to ${savedTask.status}.`,
+          "status"
+        );
+      }
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Unable to update task status.");
     }
   };
-
-  const handleDeleteTask = (id: number) => {
+  const handleDeleteTask = async (id: number) => {
     const task = tasks.find((item) => item.id === id);
 
     if (
@@ -834,46 +1120,93 @@ export default function Home() {
       return;
     }
 
-    addAuditLog(
-      "Task",
-      id,
-      "Task Deleted",
-      `Task "${task.title}" and its related records were deleted.`
-    );
+    try {
+      const response = await fetch(`/api/tasks/${id}`, {
+        method: "DELETE",
+      });
 
-    setTasks((previous) =>
-      previous.filter((item) => item.id !== id)
-    );
+      const data = await response.json();
 
-    setComments((previous) =>
-      previous.filter((comment) => comment.taskId !== id)
-    );
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Unable to delete task.");
+      }
 
-    setActivities((previous) =>
-      previous.filter((activity) => activity.taskId !== id)
-    );
+      addAuditLog(
+        "Task",
+        id,
+        "Task Deleted",
+        `Task "${task.title}" and its related records were deleted.`
+      );
 
-    setSubtasks((previous) =>
-      previous.filter((subtask) => subtask.taskId !== id)
-    );
+      setTasks((previous) =>
+        previous.filter((item) => item.id !== id)
+      );
+
+      setComments((previous) =>
+        previous.filter((comment) => comment.taskId !== id)
+      );
+
+      setActivities((previous) =>
+        previous.filter((activity) => activity.taskId !== id)
+      );
+
+      setSubtasks((previous) =>
+        previous.filter((subtask) => subtask.taskId !== id)
+      );
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Unable to delete task.");
+    }
   };
-
   // TEAM MEMBER FUNCTIONS
 
-  const handleAddMember = (memberData: Omit<TeamMember, "id">) => {
-    const newMember: TeamMember = {
-      ...memberData,
-      id: Date.now(),
-    };
+  const handleAddMember = async (
+    memberData: Omit<TeamMember, "id"> & { password: string }
+  ) => {
+    try {
+      const profileResponse = await fetch("/api/auth/me");
+      const profileData = await profileResponse.json();
 
-    setMembers((previous) => [...previous, newMember]);
+      if (!profileResponse.ok || !profileData.success || !profileData.user) {
+        throw new Error(profileData.message || "Unable to verify your account.");
+      }
 
-    addAuditLog(
-      "Team Member",
-      newMember.id,
-      "Team Member Added",
-      `${newMember.name} was added to the team.`
-    );
+      const registrationResponse = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          organizationId: profileData.user.organization_id,
+          name: memberData.name,
+          email: memberData.email,
+          password: memberData.password,
+        }),
+      });
+
+      const registrationData = await registrationResponse.json();
+
+      if (!registrationResponse.ok || !registrationData.success || !registrationData.user) {
+        throw new Error(registrationData.message || "Unable to register team member.");
+      }
+
+      const newMember: TeamMember = {
+        id: registrationData.user.id,
+        name: registrationData.user.name,
+        email: registrationData.user.email,
+        role: registrationData.user.role,
+      };
+
+      setMembers((previous) => [...previous, newMember]);
+
+      addAuditLog(
+        "Team Member",
+        newMember.id,
+        "Team Member Added",
+        `${newMember.name} was added to the team.`
+      );
+
+      alert("Team member registered successfully.");
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Unable to add team member.");
+    }
   };
 
   const handleUpdateMember = (

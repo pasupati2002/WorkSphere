@@ -8,7 +8,7 @@ export type Subtask = {
   taskId: number;
   title: string;
   description: string;
-  assigneeId: number | null;
+  assigneeId: string | null;
   priority: "Low" | "Medium" | "High";
   status: "To Do" | "In Progress" | "Completed";
   dueDate: string;
@@ -99,7 +99,7 @@ export default function SubtaskManager({
       title: form.title.trim(),
       description: form.description.trim(),
       assigneeId: form.assigneeId
-        ? Number(form.assigneeId)
+        ? form.assigneeId
         : null,
       priority: form.priority,
       status: form.status,

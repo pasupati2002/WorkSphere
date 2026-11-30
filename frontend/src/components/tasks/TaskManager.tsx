@@ -17,7 +17,8 @@ export type Task = {
   priority: string;
   status: string;
   dueDate: string;
-  assigneeId: number | null;
+  assigneeId: string | null;
+  version?: number;
 };
 
 type TaskManagerProps = {
@@ -95,7 +96,7 @@ export default function TaskManager({
       priority: form.priority,
       status: editingTask?.status ?? "To Do",
       dueDate: form.dueDate,
-      assigneeId: form.assigneeId ? Number(form.assigneeId) : null,
+      assigneeId: form.assigneeId || null,
     };
 
     if (editingTask) {
@@ -122,7 +123,7 @@ export default function TaskManager({
       ?? "Unknown project";
   }
 
-  function getAssigneeName(assigneeId: number | null) {
+  function getAssigneeName(assigneeId: string | null) {
     if (assigneeId === null) return "Unassigned";
 
     return members.find((member) => member.id === assigneeId)?.name

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -15,20 +16,23 @@ export default function DashboardHeader({
   const [error, setError] = useState("");
 
   async function handleLogout() {
+    if (loggingOut) return;
+
     setLoggingOut(true);
     setError("");
 
     try {
       const response = await fetch("/api/auth/logout", {
         method: "POST",
+        cache: "no-store",
       });
 
       if (!response.ok) {
         throw new Error("Logout request failed.");
       }
 
-      router.replace("/login");
-      router.refresh();
+      // Perform a full browser navigation to the login page.
+      router.push("/login");
     } catch {
       setError("Unable to sign out. Please try again.");
       setLoggingOut(false);
@@ -43,7 +47,7 @@ export default function DashboardHeader({
         </h2>
 
         <p className="mt-1 text-sm text-slate-500">
-          Welcome back! Here's what's happening with your projects.
+          Welcome back! Here&apos;s what&apos;s happening with your projects.
         </p>
       </div>
 

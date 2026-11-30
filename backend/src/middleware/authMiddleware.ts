@@ -1,4 +1,5 @@
-﻿import {
+
+import {
   Request,
   Response,
   NextFunction,
@@ -32,10 +33,21 @@ export const authenticateToken: RequestHandler = async (
       return;
     }
 
-    const token = authHeader.slice("Bearer ".length);
+    const token = authHeader.slice("Bearer ".length).trim();
+
+    if (!token) {
+      res.status(401).json({
+        success: false,
+        message: "Authentication token is required",
+      });
+      return;
+    }
+
     const jwtSecret = process.env.JWT_SECRET;
 
     if (!jwtSecret) {
+      console.error("JWT_SECRET is not configured");
+
       res.status(500).json({
         success: false,
         message: "Authentication configuration error",
@@ -43,13 +55,15 @@ export const authenticateToken: RequestHandler = async (
       return;
     }
 
-    const decoded = jwt.verify(token, jwtSecret);
+    // Accept only tokens signed using HS256.
+    const decoded = jwt.verify(token, jwtSecret, {
+      algorithms: ["HS256"],
+    });
 
     if (
       typeof decoded === "string" ||
       typeof decoded.userId !== "string" ||
       typeof decoded.organizationId !== "string" ||
-      typeof decoded.role !== "string" ||
       typeof decoded.sessionId !== "string"
     ) {
       res.status(401).json({
@@ -59,14 +73,22 @@ export const authenticateToken: RequestHandler = async (
       return;
     }
 
+    // Verify the session and retrieve the user's CURRENT role.
+    // Never rely on an old role claim stored in the JWT.
     const sessionResult = await pool.query(
-      `SELECT id
-       FROM auth_sessions
-       WHERE id = $1
-         AND user_id = $2
-         AND organization_id = $3
-         AND revoked_at IS NULL
-         AND expires_at > CURRENT_TIMESTAMP`,
+      `SELECT
+         s.id,
+         u.role
+       FROM auth_sessions s
+       INNER JOIN users u
+         ON u.id = s.user_id
+        AND u.organization_id = s.organization_id
+        AND u.is_active = TRUE
+       WHERE s.id = $1
+         AND s.user_id = $2
+         AND s.organization_id = $3
+         AND s.revoked_at IS NULL
+         AND s.expires_at > CURRENT_TIMESTAMP`,
       [
         decoded.sessionId,
         decoded.userId,
@@ -82,10 +104,12 @@ export const authenticateToken: RequestHandler = async (
       return;
     }
 
+    const currentUser = sessionResult.rows[0];
+
     (req as AuthenticatedRequest).user = {
       userId: decoded.userId,
       organizationId: decoded.organizationId,
-      role: decoded.role,
+      role: currentUser.role,
       sessionId: decoded.sessionId,
     };
 
@@ -93,7 +117,8 @@ export const authenticateToken: RequestHandler = async (
   } catch (error) {
     if (
       error instanceof jwt.JsonWebTokenError ||
-      error instanceof jwt.TokenExpiredError
+      error instanceof jwt.TokenExpiredError ||
+      error instanceof jwt.NotBeforeError
     ) {
       res.status(401).json({
         success: false,
