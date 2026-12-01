@@ -84,6 +84,25 @@ jobs:
       - name: Apply database migrations
         run: npm run migrate
 
+      - name: Seed shared backend test account
+        run: |
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO organizations (id, name)
+          VALUES ('e3ecee4b-ff71-44f0-8d5c-6a0213932822', 'WorkSphere CI Test Organization')
+          ON CONFLICT (id) DO NOTHING;
+
+          INSERT INTO users (id, organization_id, name, email, password_hash, role, is_active)
+          VALUES (
+            '38dc76a7-5773-4063-b986-d5e63b127d4d',
+            'e3ecee4b-ff71-44f0-8d5c-6a0213932822',
+            'WorkSphere CI Test Owner',
+            'ci-test-owner@example.invalid',
+            'test-only-not-a-real-password-hash',
+            'owner',
+            TRUE
+          )
+          ON CONFLICT (id) DO UPDATE SET is_active = TRUE;
+          SQL
       - name: Run backend tests
         run: npm test
 
