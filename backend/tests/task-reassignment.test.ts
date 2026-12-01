@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import app from "../src/app";
 import pool from "../src/config/db";
-import redisConnection from "../src/config/redis";
 import { createTestToken } from "./helpers/auth";
 import {
   getNotificationQueue,
@@ -61,28 +60,24 @@ describe("WorkSphere Task Reassignment", () => {
   });
 
   after(async () => {
-    try {
-      for (const [queueGetter, jobId] of [
-        [getNotificationQueue, notificationJobId],
-        [getEmailQueue, emailJobId],
-      ] as const) {
-        if (!jobId) continue;
-        try {
-          const job = await (await queueGetter()).getJob(jobId);
-          if (job) await job.remove();
-        } catch (error) {
-          console.error("Test queue cleanup warning:", error);
-        }
+    for (const [queueGetter, jobId] of [
+      [getNotificationQueue, notificationJobId],
+      [getEmailQueue, emailJobId],
+    ] as const) {
+      if (!jobId) continue;
+      try {
+        const job = await (await queueGetter()).getJob(jobId);
+        if (job) await job.remove();
+      } catch (error) {
+        console.error("Test queue cleanup warning:", error);
       }
-      await pool.query("DELETE FROM tasks WHERE id = $1", [taskId]);
-      await pool.query("DELETE FROM projects WHERE id = $1", [projectId]);
-      await pool.query("DELETE FROM users WHERE id = $1", [testUserId]);
-    } finally {
-      await Promise.allSettled([closeNotificationQueue(), closeEmailQueue()]);
-      await redisConnection.quit().catch(() => undefined);
-      await pool.end();
     }
+
+    await pool.query("DELETE FROM tasks WHERE id = $1", [taskId]);
+    await pool.query("DELETE FROM projects WHERE id = $1", [projectId]);
+    await pool.query("DELETE FROM users WHERE id = $1", [testUserId]);
   });
+
   it("queues reassignment notifications and permits clearing the assignee", async () => {
     notificationJobId = `task-assigned-${taskId}-${testUserId}-v2`;
     emailJobId = `task-assigned-email-${taskId}-${testUserId}-v2`;
